@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1F4D2B">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>CanaCalc</title>
+<meta name="claude:search" content="CanaCalc, um app de cálculo de colheita de cana com dois modos: Modo Hora (tonelada por hora, transbordos e caminhões) e Modo Dia (com disponibilidade mecânica e horas perdidas). Abre numa tela de login com foto de colhedora carregando o transbordo e, depois de entrar, mostra a calculadora: dados da lavoura à esquerda e resultados, caminhões e transbordos à direita. Tons de verde-escuro e palha, com resumo pronto para o WhatsApp.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: ferramenta de campo, séria e direta.
+   IDEA: um app de verdade — entra pelo login, cai na conta da frente.
+   PICTURE: a foto da colheita no login; na calculadora, o resultado grande.
+   COLOUR and TYPE: verde-escuro da lavoura, palha da cana; Barlow Condensed nos números.
+   LAYOUT: login em tela cheia; calculadora com dados à esquerda e resultados à direita. */
+:root{
+  --bg:#F3F4EE; --surface:#FFFFFF; --ink:#1C2419; --muted:#5E6858; --line:#DADDD2;
+  --accent:#1F4D2B; --accent-soft:#E3EEDC; --straw:#B8892B; --straw-ink:#8F6618;
+  --input:#FFF8E6; --input-line:#E2C985;
+  --ok:#2F7D3A; --ok-soft:#E2F2E3; --warn:#A3620B; --warn-soft:#FBEBD2; --bad:#B23A2C; --bad-soft:#F8E1DD;
+  --display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --body:"Barlow",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#121611; --surface:#1A2018; --ink:#E7ECE1; --muted:#9BA693; --line:#2D362A;
+    --accent:#7FC06F; --accent-soft:#223321; --straw:#D9AE55; --straw-ink:#E2B85A;
+    --input:#2A2516; --input-line:#5E4E22;
+    --ok:#7FCB86; --ok-soft:#1D3320; --warn:#E9A94A; --warn-soft:#3A2A12; --bad:#EE8576; --bad-soft:#3D1D19;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#121611; --surface:#1A2018; --ink:#E7ECE1; --muted:#9BA693; --line:#2D362A;
+  --accent:#7FC06F; --accent-soft:#223321; --straw:#D9AE55; --straw-ink:#E2B85A;
+  --input:#2A2516; --input-line:#5E4E22;
+  --ok:#7FCB86; --ok-soft:#1D3320; --warn:#E9A94A; --warn-soft:#3A2A12; --bad:#EE8576; --bad-soft:#3D1D19;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45;overflow-x:clip}
+button,input{font-family:var(--body)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--straw);outline-offset:1px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+
+<style>
+/* Login */
+.login{position:fixed;inset:0;z-index:40;background:#24361F;color:#fff;overflow:auto}
+.login .photo{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 55%}
+.login .shade{position:fixed;inset:0;background:rgba(12,26,15,.5)}
+.login .in{position:relative;min-height:100%;max-width:440px;margin:0 auto;padding:max(72px,10vh) 20px 28px;display:flex;flex-direction:column;justify-content:space-between;gap:32px}
+.brand{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.word{font-family:var(--display);font-weight:700;font-size:48px;line-height:1;letter-spacing:.3px}
+.word .c1{color:#fff}.word .c2{color:#E2B85A}
+.brand p{margin:0;font-size:16px;color:#E4EBDF}
+.lcard{background:rgba(16,32,19,.84);border:1px solid rgba(255,255,255,.16);border-radius:18px;padding:22px 20px;display:flex;flex-direction:column;gap:14px;backdrop-filter:blur(4px)}
+.lcard h1{margin:0;font-family:var(--display);font-weight:700;font-size:28px}
+.lf{display:flex;flex-direction:column;gap:6px}
+.lf label{font-size:14px;font-weight:600;color:#E4EBDF}
+.lf input{height:48px;border:1px solid rgba(255,255,255,.3);border-radius:10px;padding:0 14px;font-size:16px;background:rgba(255,255,255,.1);color:#fff}
+.lf input::placeholder{color:rgba(255,255,255,.55)}
+.lbtn{height:52px;border:0;border-radius:12px;background:#E2B85A;color:#1B2418;font-weight:600;font-size:17px;cursor:pointer}
+.llinks{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.llink{background:none;border:0;padding:10px 0;color:#E2B85A;font-weight:600;font-size:14px;cursor:pointer}
+.lmsg{margin:0;font-size:14px;color:#F2D08A;min-height:1em}
+.ltest{margin:0;font-size:12.5px;color:#C9D4C2;text-align:center}
+.credit{font-size:11px;color:rgba(255,255,255,.6);text-align:center;margin:0}
+</style>
+<section class="login" id="login" aria-label="Entrar no CanaCalc">
+  <img class="photo" src="colheita.jpg" alt="">
+  <div class="shade"></div>
+  <div class="in">
+    <div class="brand">
+      <svg width="88" height="88" viewBox="0 0 64 64" role="img" aria-label="Logotipo CanaCalc">
+        <path d="M47 17 A 21 21 0 1 0 47 47" fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round"/>
+        <path d="M47 17 C 49 8, 56 3, 63 2 C 61 10, 56 16, 47 17 Z" fill="#8DBF5E"/>
+        <rect x="23" y="26" width="16" height="4" rx="2" fill="#E2B85A"/>
+        <rect x="23" y="34" width="16" height="4" rx="2" fill="#E2B85A"/>
+      </svg>
+      <div class="word"><span class="c1">Cana</span><span class="c2">Calc</span></div>
+      <p>Cálculo de colheita e transbordo</p>
+    </div>
+    <div>
+      <form class="lcard" id="lform" autocomplete="on" novalidate>
+        <h1 id="ltitle">Entrar</h1>
+        <div class="lf" id="lnameBox" hidden>
+          <label for="lname">Nome</label>
+          <input id="lname" autocomplete="name" placeholder="Seu nome">
+        </div>
+        <div class="lf">
+          <label for="lmail">E-mail</label>
+          <input id="lmail" type="email" autocomplete="email" inputmode="email" placeholder="seu@email.com">
+        </div>
+        <div class="lf">
+          <label for="lpass">Senha</label>
+          <input id="lpass" type="password" autocomplete="current-password" placeholder="mínimo 4 caracteres">
+        </div>
+        <p class="lmsg" id="lmsg" role="status" aria-live="polite"></p>
+        <button class="lbtn" type="submit" id="lgo">Entrar</button>
+        <div class="llinks">
+          <button type="button" class="llink" id="lforgot">Esqueci a senha</button>
+          <button type="button" class="llink" id="lswitch">Criar conta</button>
+        </div>
+        <p class="ltest">Sua conta e seus cálculos ficam guardados neste aparelho.</p>
+      </form>
+    </div>
+  </div>
+</section>
+
+<style>
+.wrap{max-width:1280px;margin:0 auto;padding:16px 16px 48px}
+header.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;border-bottom:3px solid var(--accent);padding-bottom:12px}
+.hb{display:flex;align-items:center;gap:10px}
+.hb .word{font-size:34px}.hb .word .c1{color:var(--accent)}.hb .word .c2{color:var(--straw-ink)}
+.sub{color:var(--muted);font-size:14px}
+.who{font-size:13px;color:var(--muted)}
+.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font-weight:600;font-size:14px;border-radius:8px;padding:10px 12px;min-height:44px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--surface)}
+.grid{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px}
+.inputs{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+@media (max-width:900px){.inputs{position:static;max-height:none}}
+.group{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.group:first-of-type{border-top:0;margin-top:0;padding-top:0}
+.gtitle{font-family:var(--display);font-weight:600;font-size:17px;text-transform:uppercase;letter-spacing:.6px;color:var(--accent);margin:0 0 8px}
+.field{display:grid;grid-template-columns:minmax(0,1fr) 96px 58px;gap:8px;align-items:center;margin:6px 0}
+.field label{font-size:14px}
+.field small{display:block;color:var(--muted);font-size:12px;line-height:1.25}
+.field input{width:100%;font:600 16px var(--body);font-variant-numeric:tabular-nums;text-align:right;padding:9px 8px;border-radius:7px;border:1px solid var(--input-line);background:var(--input);color:var(--ink)}
+.field input.opt{border-style:dashed}
+.field .u{font-size:12px;color:var(--muted)}
+.toggle{display:flex;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:3px;margin:6px 0 4px}
+.toggle button{flex:1;border:0;background:transparent;padding:7px 6px;font-size:13px;border-radius:7px;min-height:40px}
+.toggle button[aria-pressed="true"]{background:var(--surface);color:var(--accent);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.status{border-radius:10px;padding:12px 14px;font-weight:600;display:flex;gap:10px;align-items:center;margin-bottom:14px;border:1px solid transparent}
+.status .dot{width:10px;height:10px;border-radius:50%;flex:none;background:currentColor}
+.status.ok{background:var(--ok-soft);color:var(--ok)}
+.status.warn{background:var(--warn-soft);color:var(--warn)}
+.status.bad{background:var(--bad-soft);color:var(--bad)}
+.status.idle{background:var(--surface);color:var(--muted);border-color:var(--line)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;border-left:5px solid var(--accent)}
+.kpi.straw{border-left-color:var(--straw)}
+.kpi .k{font-size:12.5px;color:var(--muted);font-weight:600}
+.kpi .v{font-family:var(--display);font-weight:700;font-size:clamp(28px,6vw,34px);line-height:1.05;font-variant-numeric:tabular-nums;margin-top:2px;white-space:nowrap}
+.kpi .v span{font-size:16px;font-weight:600;color:var(--muted);margin-left:4px}
+.kpi .n{font-size:12.5px;color:var(--muted)}
+.meter{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
+.meter h3{font-family:var(--display);font-size:18px;margin:0 0 10px;font-weight:600}
+.bar{position:relative;height:30px;border-radius:7px;background:var(--bg);border:1px solid var(--line);overflow:hidden}
+.bar .fill{position:absolute;left:0;top:0;bottom:0;background:var(--accent);opacity:.45}
+.bar .lbl{position:absolute;inset:0;display:flex;align-items:center;padding:0 10px;font-weight:600;font-size:13px;color:var(--ink);font-variant-numeric:tabular-nums}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px;font-size:13px;color:var(--muted)}
+.legend b{color:var(--ink);font-variant-numeric:tabular-nums}
+.steps{display:grid;gap:14px}
+.part{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.part h2{font-family:var(--display);font-weight:700;font-size:20px;margin:0;padding:10px 14px;background:var(--accent-soft);color:var(--accent);letter-spacing:.3px}
+.tbl{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td{padding:8px 14px;border-top:1px solid var(--line);vertical-align:top}
+td.name{font-weight:600;width:34%}
+td.name small{display:block;color:var(--muted);font-weight:400;font-size:12.5px}
+td.conta{font-variant-numeric:tabular-nums;color:var(--muted);font-size:13.5px}
+td.val{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:700;font-size:15px}
+td.val span{font-weight:500;color:var(--muted);font-size:12.5px;margin-left:3px}
+tr.hl td{background:var(--ok-soft)}
+tr.hl td.val{color:var(--ok)}
+.note{font-size:13px;color:var(--muted);margin-top:14px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:9px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;z-index:60}
+.toast.show{opacity:1}
+@media (max-width:520px){td.name{width:auto}td{padding:7px 10px}.field{grid-template-columns:minmax(0,1fr) 86px 50px}.hb .word{font-size:30px}}
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+.dlgbox{background:var(--surface);color:var(--ink);border-radius:14px;padding:16px;max-width:520px;width:100%;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+.dlgbox h3{font-family:var(--display);font-size:22px;margin:0 0 4px}
+.dlgsub{font-size:13px;color:var(--muted);margin:0 0 10px}
+.dlgbox textarea{width:100%;font:15px/1.4 var(--body);padding:10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);resize:vertical}
+.dlgact{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.btn{display:inline-flex;align-items:center;font-weight:600;font-size:14px;border-radius:8px;padding:10px 12px;min-height:44px;text-decoration:none}
+.btn.wa{background:#1FA855;color:#fff}
+.sample{font-size:12.5px;color:var(--muted);margin:0 0 10px}
+#status2{margin-top:-6px}
+.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;background:var(--accent-soft);border-radius:12px;padding:5px;margin-bottom:6px}
+.modes button{border:0;background:transparent;border-radius:9px;padding:8px 6px;min-height:52px;display:flex;flex-direction:column;align-items:center;gap:1px;color:var(--ink)}
+.modes button b{font-family:var(--display);font-size:19px;letter-spacing:.3px}
+.modes button span{font-size:12px;font-weight:500;color:var(--muted)}
+.modes button[aria-pressed="true"]{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.modes button[aria-pressed="true"] b{color:var(--accent)}
+.pro{display:inline-block;margin-left:4px;font-size:10.5px;font-weight:700;color:#1B2418;background:#E2B85A;border-radius:5px;padding:1px 5px;vertical-align:2px;font-family:var(--body)}
+.modeinfo{font-size:12.5px;color:var(--muted);margin:0 0 12px}
+.tool{margin-top:10px;border:1px dashed var(--input-line);border-radius:10px;padding:10px 12px;background:var(--bg)}
+.tool p{margin:0 0 4px;font-size:13.5px}
+.tool .res{font-family:var(--display);font-weight:700;font-size:24px;color:var(--accent);margin:4px 0 2px;font-variant-numeric:tabular-nums}
+.tool .hint{font-size:12.5px;color:var(--muted);margin:0 0 8px}
+.plan{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:18px}
+.plan h2{margin:0 0 4px;font-family:var(--display);font-size:28px;color:var(--accent)}
+.plan .lead{margin:0 0 14px;color:var(--muted)}
+.plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-bottom:14px}
+.pc{border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.pc.best{border:2px solid var(--straw)}
+.pc h3{margin:0;font-family:var(--display);font-size:22px}
+.pc .price{font-family:var(--display);font-weight:700;font-size:32px;color:var(--accent);line-height:1}
+.pc .price small{font-size:14px;color:var(--muted);font-family:var(--body);font-weight:500}
+.pc ul{margin:0;padding-left:18px;font-size:14px}
+.pc a.buy{display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:10px;background:var(--accent);color:var(--surface);font-weight:600;text-decoration:none;margin-top:auto}
+.pc.best a.buy{background:#E2B85A;color:#1B2418}
+.act{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.act label{width:100%;font-weight:600;font-size:14px}
+.act input{flex:1 1 200px;height:48px;border:1px solid var(--input-line);background:var(--input);color:var(--ink);border-radius:10px;padding:0 12px;font:600 17px var(--body);letter-spacing:1px;text-transform:uppercase}
+.amsg{width:100%;margin:4px 0 0;font-size:14px;min-height:1.2em}
+.demo{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;background:var(--warn-soft);color:var(--warn);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-weight:600;font-size:14px}
+.badge{display:inline-block;font-size:11px;font-weight:700;border-radius:5px;padding:1px 6px;margin-left:6px;background:var(--accent-soft);color:var(--accent);vertical-align:1px}
+</style>
+<div class="wrap" id="app" hidden>
+  <header class="top">
+    <div class="hb">
+      <svg width="44" height="44" viewBox="0 0 64 64" aria-hidden="true">
+        <path d="M47 17 A 21 21 0 1 0 47 47" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" style="color:var(--accent)"/>
+        <path d="M47 17 C 49 8, 56 3, 63 2 C 61 10, 56 16, 47 17 Z" fill="#7FA650"/>
+        <rect x="23" y="26" width="16" height="4" rx="2" fill="#C99A3A"/>
+        <rect x="23" y="34" width="16" height="4" rx="2" fill="#C99A3A"/>
+      </svg>
+      <div>
+        <div class="word"><span class="c1">Cana</span><span class="c2">Calc</span></div>
+        <div class="who" id="who"></div>
+      </div>
+    </div>
+    <div class="actions">
+      <button type="button" id="btnPlano">Plano</button>
+      <button type="button" id="ex">Exemplo</button>
+      <button type="button" id="clear">Limpar</button>
+      <button type="button" class="primary" id="copy">Resumo para WhatsApp</button>
+      <button type="button" id="logout">Sair</button>
+    </div>
+  </header>
+
+  <section class="plan" id="planCard" hidden aria-labelledby="planT">
+    <h2 id="planT">Ative o CanaCalc</h2>
+    <p class="lead" id="planLead">Escolha seu plano. Depois da compra, você recebe o código de ativação por e-mail, na área de membros.</p>
+    <div class="plans">
+      <div class="pc">
+        <h3>Básico</h3>
+        <div class="price" id="pBas">R$ 37<small> pagamento único</small></div>
+        <ul>
+          <li>Modo Hora: tonelada por hora real com manobra</li>
+          <li>Transbordos no rodízio e fixos, perda por falta</li>
+          <li>Caminhões por hora e TCH real pelos metros</li>
+          <li>Resumo pronto para o WhatsApp</li>
+        </ul>
+        <a class="buy" id="buyBas" href="#" target="_blank" rel="noopener">Comprar o Básico</a>
+      </div>
+      <div class="pc best">
+        <h3>Completo <span class="pro">MAIS COMPLETO</span></h3>
+        <div class="price" id="pCom">R$ 67<small> pagamento único</small></div>
+        <ul>
+          <li>Tudo do Básico</li>
+          <li>Modo Dia: disponibilidade mecânica e horas perdidas</li>
+          <li>Entrega do dia, por colhedora e por turno</li>
+          <li>Diz se a meta fecha e quantas horas de corte faltam</li>
+        </ul>
+        <a class="buy" id="buyCom" href="#" target="_blank" rel="noopener">Comprar o Completo</a>
+      </div>
+    </div>
+    <form class="act" id="actForm" autocomplete="off">
+      <label for="code">Já comprou? Digite seu código de ativação</label>
+      <input id="code" placeholder="CANA-XXXX-XXXX" maxlength="16" autocapitalize="characters" spellcheck="false">
+      <button type="submit" class="primary">Ativar</button>
+      <button type="button" id="seeDemo">Ver demonstração</button>
+      <p class="amsg" id="amsg" role="status" aria-live="polite"></p>
+    </form>
+  </section>
+  <div class="demo" id="demoBar" hidden><span>Demonstração: números de exemplo, sem edição.</span><button type="button" class="primary" id="demoAct">Ativar meu plano</button></div>
+
+  <div class="grid" id="calcArea">
+    <form class="panel inputs" id="form" autocomplete="off">
+      <div class="modes" role="group" aria-label="Modo de cálculo">
+        <button type="button" id="modoHora" aria-pressed="true"><b>Modo Hora</b><span>agora, por hora</span></button>
+        <button type="button" id="modoDia" aria-pressed="false"><b>Modo Dia<i class="pro">COMPLETO</i></b><span>o dia da frente e a meta</span></button>
+      </div>
+      <p class="modeinfo" id="modeInfo">Rápido: tonelada por hora, transbordos e caminhões. O resultado aparece conforme você digita.</p>
+      <p class="sample" id="sampleNote" hidden>Valores de exemplo. Troque pelos da sua frente.</p>
+      <div class="group">
+        <p class="gtitle">Lavoura e colhedora</p>
+        <div class="field"><label for="tch">TCH<small>toneladas por hectare</small></label><input id="tch" inputmode="decimal"><span class="u">t/ha</span></div>
+        <div class="field"><label for="esp">Espaçamento<small>entre linhas</small></label><input id="esp" inputmode="decimal"><span class="u">m</span></div>
+        <div class="field"><label for="vel">Velocidade da colhedora</label><input id="vel" inputmode="decimal"><span class="u">km/h</span></div>
+        <div class="field"><label for="n">Colhedoras na frente</label><input id="n" inputmode="decimal"><span class="u">colh.</span></div>
+        <div class="field"><label for="meta">Meta por colhedora<small>opcional</small></label><input id="meta" inputmode="decimal" class="opt"><span class="u">t/dia</span></div>
+        <div class="field"><label for="area">Área total da fazenda<small>opcional: só para os dias</small></label><input id="area" inputmode="decimal" class="opt"><span class="u">ha</span></div>
+        <div class="tool">
+          <p><b>Não sabe o TCH da área?</b> Ache o TCH real pelo campo: quantos metros a colhedora andou para encher 1 transbordo?</p>
+          <div class="field"><label for="mreal">Metros para encher 1 transbordo</label><input id="mreal" class="opt" inputmode="decimal"><span class="u">m</span></div>
+          <div class="res" id="tchReal">TCH real: —</div>
+          <p class="hint" id="tchHint">Usa a carga do transbordo e o espaçamento.</p>
+          <button type="button" id="useTch">Usar este TCH</button>
+        </div>
+      </div>
+      <div class="group">
+        <p class="gtitle">Manobra</p>
+        <div class="toggle" role="group" aria-label="Como achar a manobra">
+          <button type="button" id="mRua" aria-pressed="false">Pela rua</button>
+          <button type="button" id="mQtd" aria-pressed="true">Nº de manobras</button>
+          <button type="button" id="mPct" aria-pressed="false">% histórico</button>
+        </div>
+        <div id="boxRua" hidden><div class="field"><label for="rua">Tamanho da rua (tiro)</label><input id="rua" inputmode="decimal"><span class="u">m</span></div></div>
+        <div id="boxQtd"><div class="field"><label for="nman">Manobras por transbordo<small>média por transbordo cheio</small></label><input id="nman" inputmode="decimal"><span class="u">manob.</span></div></div>
+        <div id="boxT"><div class="field"><label for="tman">Tempo de 1 manobra</label><input id="tman" inputmode="decimal"><span class="u">seg</span></div></div>
+        <div id="boxPct" hidden><div class="field"><label for="pctman">Porcentagem de manobra<small>já prevista no histórico</small></label><input id="pctman" inputmode="decimal"><span class="u">%</span></div></div>
+      </div>
+      <div class="group" id="grpDia">
+        <p class="gtitle">Disponibilidade no dia</p>
+        <div class="field"><label for="dm">Disponibilidade mecânica<small>tempo fora da manutenção</small></label><input id="dm" inputmode="decimal"><span class="u">%</span></div>
+        <div class="field"><label for="hperd">Horas perdidas por dia<small>auxiliares e tempos perdidos do histórico</small></label><input id="hperd" inputmode="decimal"><span class="u">h</span></div>
+        <div class="toggle" role="group" aria-label="Espera de transbordo nas horas perdidas">
+          <button type="button" id="eInc" aria-pressed="true">Já inclui espera de transbordo</button>
+          <button type="button" id="eSep" aria-pressed="false">Separar a espera</button>
+        </div>
+        <div id="boxEsp" hidden><div class="field"><label for="hesp">Dessas horas, espera de transbordo<small>o app calcula essa perda pelos transbordos</small></label><input id="hesp" inputmode="decimal"><span class="u">h</span></div></div>
+      </div>
+      <div class="group">
+        <p class="gtitle">Transbordo</p>
+        <div class="field"><label for="carga">Carga do transbordo</label><input id="carga" inputmode="decimal"><span class="u">t</span></div>
+        <div class="field"><label for="disp">Transbordos disponíveis<small>sem os quebrados</small></label><input id="disp" inputmode="decimal"><span class="u">un.</span></div>
+        <div class="toggle" role="group" aria-label="Como achar o ciclo do transbordo">
+          <button type="button" id="cCalc" aria-pressed="true">Calcular o ciclo</button>
+          <button type="button" id="cCampo" aria-pressed="false">Ciclo do campo</button>
+        </div>
+        <div id="boxCalc">
+          <div class="field"><label for="raio">Raio batedor ↔ colhedoras<small>em metros, ex.: 800</small></label><input id="raio" inputmode="decimal"><span class="u">m</span></div>
+          <div class="field"><label for="vc">Velocidade carregado</label><input id="vc" inputmode="decimal"><span class="u">km/h</span></div>
+          <div class="field"><label for="vv">Velocidade vazio</label><input id="vv" inputmode="decimal"><span class="u">km/h</span></div>
+          <div class="field"><label for="desc">Tempo de descarga<small>no batedor</small></label><input id="desc" inputmode="decimal"><span class="u">min</span></div>
+        </div>
+        <div id="boxCampo" hidden><div class="field"><label for="ciclo">Ciclo completo do campo<small>carregar + ir + descarregar + voltar</small></label><input id="ciclo" inputmode="decimal"><span class="u">min</span></div></div>
+      </div>
+      <div class="group">
+        <p class="gtitle">Caminhões</p>
+        <div class="field"><label for="trem">Capacidade do treminhão</label><input id="trem" inputmode="decimal"><span class="u">t</span></div>
+        <div class="field"><label for="bit">Capacidade do bitrem</label><input id="bit" inputmode="decimal"><span class="u">t</span></div>
+      </div>
+    </form>
+    <main>
+      <div class="status idle" id="status"><span class="dot"></span><span id="statusTxt">Preencha os dados.</span></div>
+      <div class="status idle" id="status2" hidden><span class="dot"></span><span id="status2Txt"></span></div>
+      <div class="kpis" id="kpis"></div>
+      <div class="meter">
+        <h3 id="meterT">Potencial da frente × entrega real com os transbordos</h3>
+        <div class="bar" aria-hidden="true"><div class="fill" id="fill" style="width:0%"></div><div class="lbl" id="barLbl">—</div></div>
+        <div class="legend" id="legend"></div>
+      </div>
+      <div class="steps" id="steps"></div>
+      <p class="note" id="noteHora">Ton/hora no corte é só a base da conta (colhedora andando, sem parar). Os resultados de entrega, transbordos e caminhões usam a <b>tonelada hora real, com a manobra embutida</b>. Para saber quanto a frente entrega no dia, com manutenção e paradas, use o <b>Modo Dia</b>.</p>
+      <p class="note" id="noteDia" hidden><b>Já inclui espera de transbordo:</b> usa as horas perdidas do histórico como estão (a falta de transbordo já está dentro delas), e a entrega real do dia é o potencial. <b>Separar a espera:</b> tira a espera de transbordo das horas perdidas e o próprio app desconta a falta de transbordo pelos transbordos disponíveis, para simular quebra ou frota diferente. A hora de corte é só o tempo cortando (meta ÷ velocidade ÷ kg/m).</p>
+    </main>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="dlg" id="dlg" hidden role="dialog" aria-modal="true" aria-labelledby="dlgT">
+  <div class="dlgbox">
+    <h3 id="dlgT">Resumo para o WhatsApp</h3>
+    <p class="dlgsub">Se o botão Copiar não funcionar no seu celular, segure o dedo no texto, escolha "Selecionar tudo" e depois "Copiar".</p>
+    <textarea id="dlgTxt" rows="12" readonly></textarea>
+    <div class="dlgact">
+      <a class="btn wa" id="dlgWa" href="#" target="_blank" rel="noopener">Mandar no WhatsApp</a>
+      <button type="button" class="primary" id="dlgCopy">Copiar</button>
+      <button type="button" id="dlgClose">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+  const $=id=>document.getElementById(id);
+  const LS={get(k){try{return localStorage.getItem(k);}catch(e){return null;}},set(k,v){try{localStorage.setItem(k,v);}catch(e){}},del(k){try{localStorage.removeItem(k);}catch(e){}}};
+  function toast(t){const el=$("toast");el.textContent=t;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2200);}
+
+  /* ---------- CONFIGURAÇÃO DE VENDA: troque aqui os links da Hotmart e os preços ---------- */
+  const CONFIG={
+    precoBasico:"R$ 37",
+    precoCompleto:"R$ 67",
+    linkBasico:"COLE-AQUI-O-LINK-DO-CHECKOUT-BASICO",
+    linkCompleto:"COLE-AQUI-O-LINK-DO-CHECKOUT-COMPLETO",
+    linkUpgrade:"COLE-AQUI-O-LINK-DO-UPGRADE",
+    bloqueados:[]   /* códigos que vazaram: coloque aqui entre aspas, separados por vírgula */
+  };
+
+  /* ---------- Ativação por código ---------- */
+  const ALF="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",SEGREDO="fL2wpbRohd3RQlTe9shP";
+  function fnv(t){let h=0x811c9dc5;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0;}return h>>>0;}
+  function verif(body){let v=(fnv(SEGREDO+body)^(fnv(body+SEGREDO+"cc")>>>7))>>>0,o="";for(let i=0;i<4;i++){o+=ALF[v%32];v=Math.floor(v/32);}return o;}
+  function lerCodigo(raw,jaAtivado){const c=String(raw||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+    if(c.length!==12||c.slice(0,4)!=="CANA")return null;const body=c.slice(4,8),chk=c.slice(8,12);
+    if([...body+chk].some(ch=>!ALF.includes(ch)))return null;
+    const fmt="CANA-"+body+"-"+chk;if(!jaAtivado&&CONFIG.bloqueados.map(x=>String(x).toUpperCase()).includes(fmt))return {bloq:true};
+    if(verif(body)!==chk)return null;const p=body[0]==="C"?"completo":body[0]==="B"?"basico":null;return p?{plano:p,codigo:fmt}:null;}
+  let plano=null;try{const p=JSON.parse(LS.get("canacalc_plano")||"null");if(p&&p.codigo){const r=lerCodigo(p.codigo,true);if(r&&r.plano)plano=r.plano;}}catch(e){}
+  const temLink=u=>/^https?:\/\//.test(u);
+  function linkar(id,u){const a=$(id);if(temLink(u)){a.href=u;a.onclick=null;}else{a.href="#";a.onclick=e=>{e.preventDefault();toast("Link de compra ainda não configurado.");};}}
+
+  /* ---------- Login (modo teste: tudo fica neste aparelho) ---------- */
+  let cadastro=false;
+  const users=()=>{try{return JSON.parse(LS.get("canacalc_users")||"{}");}catch(e){return {};}};
+  function setCadastro(on){cadastro=on;$("ltitle").textContent=on?"Criar conta":"Entrar";$("lgo").textContent=on?"Criar conta":"Entrar";
+    $("lswitch").textContent=on?"Já tenho conta":"Criar conta";$("lnameBox").hidden=!on;$("lmsg").textContent="";
+    $("lpass").setAttribute("autocomplete",on?"new-password":"current-password");}
+  function entrar(u){LS.set("canacalc_sessao",JSON.stringify(u));$("who").textContent="Olá, "+(u.nome||u.email);
+    $("login").hidden=true;$("app").hidden=false;aplicarPlano(!plano);window.scrollTo(0,0);}
+  $("lswitch").addEventListener("click",()=>setCadastro(!cadastro));
+  $("lforgot").addEventListener("click",()=>{$("lmsg").textContent="A conta fica guardada neste aparelho. Para trocar a senha, crie a conta de novo com o mesmo e-mail: seu plano ativado continua valendo.";});
+  $("lform").addEventListener("submit",e=>{e.preventDefault();
+    const email=$("lmail").value.trim().toLowerCase(),pass=$("lpass").value,nome=$("lname").value.trim();
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){$("lmsg").textContent="Digite um e-mail válido.";$("lmail").focus();return;}
+    if(pass.length<4){$("lmsg").textContent="A senha precisa ter pelo menos 4 caracteres.";$("lpass").focus();return;}
+    const us=users();
+    if(cadastro){if(!nome){$("lmsg").textContent="Digite seu nome.";$("lname").focus();return;}
+      us[email]={nome,pass};LS.set("canacalc_users",JSON.stringify(us));entrar({email,nome});toast("Conta criada. Bem-vindo ao CanaCalc!");return;}
+    if(!us[email]){$("lmsg").textContent="Não achei esse e-mail. Toque em \"Criar conta\".";return;}
+    if(us[email].pass!==pass){$("lmsg").textContent="Senha incorreta.";$("lpass").focus();return;}
+    entrar({email,nome:us[email].nome});
+  });
+  $("logout").addEventListener("click",()=>{LS.del("canacalc_sessao");$("app").hidden=true;$("login").hidden=false;$("lpass").value="";setCadastro(false);});
+
+  /* ---------- Plano: o que fica liberado ---------- */
+  function rotuloPlano(){return plano==="completo"?"Completo":plano==="basico"?"Básico":"Demonstração";}
+  function abrirPlano(msg){$("planCard").hidden=false;$("amsg").textContent=msg||"";$("amsg").style.color="var(--warn)";
+    $("planT").textContent=plano==="basico"?"Passe para o Completo":plano==="completo"?"Seu plano: Completo":"Ative o CanaCalc";
+    $("buyCom").textContent=plano==="basico"?"Fazer upgrade para o Completo":"Comprar o Completo";
+    linkar("buyCom",plano==="basico"&&temLink(CONFIG.linkUpgrade)?CONFIG.linkUpgrade:CONFIG.linkCompleto);
+    $("planCard").scrollIntoView({behavior:"smooth",block:"start"});}
+  function aplicarPlano(mostrarCartao){
+    const demo=!plano;
+    $("demoBar").hidden=!demo;$("btnPlano").textContent="Plano: "+rotuloPlano();
+    document.querySelectorAll("#form input").forEach(i=>{i.readOnly=demo;});
+    ["clear","ex","useTch"].forEach(id=>{const b=$(id);if(b)b.disabled=demo;});
+    $("pBas").firstChild.textContent=CONFIG.precoBasico;$("pCom").firstChild.textContent=CONFIG.precoCompleto;
+    linkar("buyBas",CONFIG.linkBasico);linkar("buyCom",CONFIG.linkCompleto);
+    if(demo){exemplo=true;fill(EX);setModo(modo,true);calc();}
+    if(modo==="dia"&&plano==="basico"){setModo("hora",true);calc();}
+    if(mostrarCartao)abrirPlano();else if(plano)$("planCard").hidden=true;
+  }
+
+  /* ---------- Calculadora integrada (com disponibilidade) ---------- */
+  const IDS=["tch","esp","vel","n","meta","area","mreal","rua","nman","tman","pctman","dm","hperd","hesp","carga","disp","raio","vc","vv","desc","ciclo","trem","bit"];
+  const EX={tch:130,esp:1.5,vel:3.5,n:5,meta:"",area:"",mreal:"",rua:"",nman:3,tman:55,pctman:"",dm:85,hperd:4.2,hesp:"",carga:18.75,disp:10,raio:800,vc:20,vv:30,desc:5.5,ciclo:"",trem:110,bit:75};
+  let mMan="qtd",mCic="calc",mEsp="inc",exemplo=false,modo="hora";
+  function setModo(m,s){if(m==="dia"&&plano!=="completo"&&!s){if(plano)abrirPlano("O Modo Dia faz parte do plano Completo. Faça o upgrade e digite o novo código.");else toast("Na demonstração, o Modo Dia é só para ver. Ative o plano Completo para usar.");if(plano)return;}
+    modo=m;$("modoHora").setAttribute("aria-pressed",m==="hora");$("modoDia").setAttribute("aria-pressed",m==="dia");
+    $("grpDia").hidden=m!=="dia";$("noteHora").hidden=m!=="hora";$("noteDia").hidden=m!=="dia";
+    $("meterT").textContent=m==="dia"?"Entrega do dia: potencial × real com os transbordos":"Potencial da frente × entrega real com os transbordos";
+    $("modeInfo").textContent=m==="dia"?"Completo: soma a disponibilidade mecânica e as horas perdidas para dar a entrega do dia, por colhedora e por turno, e dizer se a meta fecha.":"Rápido: tonelada por hora, transbordos e caminhões. O resultado aparece conforme você digita.";
+    if(!s)calc();}
+  const nf=(x,d=2)=>Number.isFinite(x)?x.toLocaleString("pt-BR",{minimumFractionDigits:d,maximumFractionDigits:d}):"—";
+  const toInput=v=>v===""||v==null?"":String(v).replace(".",",");
+  const num=id=>{const raw=$(id).value.trim();if(raw==="")return null;let s=raw;
+    if(!s.includes(",")&&(/^\d+\.\d{1,2}$/.test(s)||/^0\.\d+$/.test(s)||/^\d+\.\d{4,}$/.test(s))) return parseFloat(s);
+    s=s.replace(/\./g,"").replace(",",".");const v=parseFloat(s);return Number.isFinite(v)?v:NaN;};
+  function setMan(m,s){mMan=m;[["mRua","rua"],["mQtd","qtd"],["mPct","pct"]].forEach(([b,k])=>$(b).setAttribute("aria-pressed",m===k));
+    $("boxRua").hidden=m!=="rua";$("boxQtd").hidden=m!=="qtd";$("boxT").hidden=m==="pct";$("boxPct").hidden=m!=="pct";if(!s)calc();}
+  function setCic(m,s){mCic=m;$("cCalc").setAttribute("aria-pressed",m==="calc");$("cCampo").setAttribute("aria-pressed",m==="campo");
+    $("boxCalc").hidden=m!=="calc";$("boxCampo").hidden=m!=="campo";if(!s)calc();}
+  function setEsp(m,s){mEsp=m;$("eInc").setAttribute("aria-pressed",m==="inc");$("eSep").setAttribute("aria-pressed",m==="sep");$("boxEsp").hidden=m!=="sep";if(!s)calc();}
+  function fill(o){IDS.forEach(k=>{$(k).value=toInput(o[k]);});setMan("qtd",true);setCic("calc",true);setEsp("inc",true);}
+  function save(){const o={};IDS.forEach(k=>o[k]=$(k).value);o._m=mMan;o._c=mCic;o._e=mEsp;o._ex=exemplo;o._modo=modo;LS.set("canacalc_app",JSON.stringify(o));}
+  function load(){try{const s=LS.get("canacalc_app");if(!s)return false;const o=JSON.parse(s);IDS.forEach(k=>{$(k).value=o[k]||"";});
+    setMan(o._m||"qtd",true);setCic(o._c||"calc",true);setEsp(o._e||"inc",true);exemplo=!!o._ex;setModo(o._modo==="dia"?"dia":"hora",true);return true;}catch(e){return false;}}
+  const row=(n,h,c,v,u,hl)=>`<tr${hl?' class="hl"':''}><td class="name">${n}${h?`<small>${h}</small>`:""}</td><td class="conta">${c}</td><td class="val">${v}<span>${u}</span></td></tr>`;
+  const part=(t,r)=>`<section class="part"><h2>${t}</h2><div class="tbl"><table><tbody>${r.join("")}</tbody></table></div></section>`;
+  const kpi=(k,v,u,n,c)=>`<div class="kpi ${c||""}"><div class="k">${k}</div><div class="v">${v}<span>${u}</span></div>${n?`<div class="n">${n}</div>`:""}</div>`;
+  function tchReal(){const e=num("esp"),c=num("carga"),m=num("mreal"),t0=num("tch");
+    if(e>0&&c>0&&m>0){const t=c*10000/(m*e);$("tchReal").textContent="TCH real: "+nf(t,1)+" t/ha";
+      $("tchHint").textContent=`${nf(c,2)} t ÷ (${nf(m,0)} m × ${nf(e,2)} m ÷ 10.000)`+(t0>0?` · digitado: ${nf(t0,1)} t/ha (${t>=t0?"+":""}${nf((t/t0-1)*100,1)}%)`:"");$("useTch").disabled=false;return t;}
+    $("tchReal").textContent="TCH real: —";$("tchHint").textContent="Usa a carga do transbordo e o espaçamento.";$("useTch").disabled=true;return null;}
+  let last=null;
+  function clearOut(){$("kpis").innerHTML="";$("steps").innerHTML="";$("fill").style.width="0%";$("barLbl").textContent="—";$("legend").innerHTML="";$("status2").hidden=true;}
+  function calc(){
+    $("sampleNote").hidden=!exemplo;
+    if(modo==="hora")return calcHora();
+    const tr=tchReal();
+    const g={};IDS.forEach(k=>g[k]=num(k));
+    let need=["tch","esp","vel","n","dm","hperd","carga","disp","trem","bit"];
+    if(mMan==="rua")need.push("rua","tman");else if(mMan==="qtd")need.push("nman","tman");else need.push("pctman");
+    need=need.concat(mCic==="calc"?["raio","vc","vv","desc"]:["ciclo"]);if(mEsp==="sep")need.push("hesp");
+    const zeroOk=["disp","hperd","pctman","nman","hesp"];
+    const falta=need.filter(k=>g[k]==null||!Number.isFinite(g[k])||(g[k]<0)||(g[k]===0&&!zeroOk.includes(k)));
+    const st=$("status");
+    if(falta.length){st.className="status idle";$("statusTxt").textContent=`Faltam ${falta.length} dado${falta.length>1?"s":""} para calcular.`;clearOut();last=null;save();return;}
+    const r={tchReal:tr};
+    r.kgm=g.tch*g.esp/10; r.th=r.kgm*g.vel; r.cs=g.carga/r.th*60; r.css=r.cs*60; r.met=g.carga/g.tch*10000/g.esp;
+    if(mMan==="rua"){r.man=r.met/g.rua;r.mans=r.man*g.tman;}else if(mMan==="qtd"){r.man=g.nman;r.mans=r.man*g.tman;}else{r.man=null;r.mans=r.css*g.pctman/100;}
+    r.pct=r.mans/r.css*100; r.manm=r.mans/60; r.cc=r.cs+r.manm; r.tph=60/r.cc; r.thr=r.tph*g.carga;
+    r.fh=r.thr*g.n;
+    if(mCic==="calc"){r.rk=g.raio>30?g.raio/1000:g.raio; r.ida=r.rk/g.vc*60;r.volta=r.rk/g.vv*60;r.ciclo=r.cc+r.ida+g.desc+r.volta;}else r.ciclo=g.ciclo;
+    r.tht=g.carga/r.ciclo*60; r.nec=r.fh/r.tht; r.rod=Math.ceil(r.nec-1e-9); r.fixc=Math.ceil(r.ciclo/r.cc-1e-9); r.fix=r.fixc*g.n;
+    r.cap=g.disp*r.tht; r.realh=Math.min(r.cap,r.fh); r.perdah=r.fh-r.realh; r.faltaT=Math.max(0,r.rod-g.disp);
+    r.hdisp=24*g.dm/100; r.hman=24-r.hdisp;
+    r.hesp=mEsp==="sep"?Math.min(g.hesp,g.hperd):0; r.hperdOut=g.hperd-r.hesp;
+    r.hop=r.hdisp-r.hperdOut; r.hcort=r.hop*r.cs/r.cc;
+    r.maqdia=r.thr*r.hop; r.frpot=r.fh*r.hop;
+    r.frreal=mEsp==="sep"?r.realh*r.hop:r.frpot; r.perdadia=r.frpot-r.frreal;
+    r.maqreal=r.frreal/g.n; r.turno=r.maqreal/3; r.tturno=r.turno/g.carga;
+    r.trd=r.frreal/g.trem; r.bid=r.frreal/g.bit; r.thrReal=r.frreal/r.hop; r.trh=r.thrReal/g.trem; r.bih=r.thrReal/g.bit;
+    if(g.meta){r.hc=g.meta/g.vel/r.kgm;}
+    if(g.area){r.ton=g.area*g.tch;r.dias=r.ton/r.frreal;}
+    last={g,r};
+    if(r.hop<=0){st.className="status bad";$("statusTxt").textContent=`As horas perdidas (${nf(g.hperd,1)} h) são maiores que as horas disponíveis (${nf(r.hdisp,1)} h). Confira a disponibilidade e as horas perdidas.`;clearOut();last=null;save();return;}
+    const aviso=(mCic==="campo"&&g.ciclo<r.cc)?` Atenção: o ciclo do campo é menor que o carregamento real (${nf(r.cc)} min).`:"";
+    if(r.faltaT===0){st.className="status ok";$("statusTxt").textContent=`Transbordo suficiente: ${nf(g.disp,0)} disponíveis para ${nf(r.rod,0)} necessários no rodízio.${aviso}`;}
+    else if(mEsp==="inc"){st.className="status warn";$("statusTxt").textContent=`Faltam ${nf(r.faltaT,0)} transbordo${r.faltaT>1?"s":""} no rodízio (${nf(g.disp,0)} de ${nf(r.rod,0)}). A entrega do dia usa as horas perdidas do histórico, que já incluem a espera de transbordo. Se hoje faltar mais transbordo do que no histórico, a entrega vai ser menor: use "Separar a espera" para simular.${aviso}`;}
+    else{st.className=r.perdah/r.fh>0.2?"status bad":"status warn";$("statusTxt").textContent=`Faltam ${nf(r.faltaT,0)} transbordo${r.faltaT>1?"s":""}: a frente deixa de entregar ${nf(r.perdadia,0)} t no dia (${nf(r.perdah/r.fh*100,1)}%).${aviso}`;}
+    const s2=$("status2");
+    if(g.meta){s2.hidden=false;const ok=r.maqreal>=g.meta-1e-6;s2.className="status "+(ok?"ok":"warn");
+      $("status2Txt").textContent=ok?`Meta de ${nf(g.meta,0)} t por colhedora atingível: dá ${nf(r.maqreal,0)} t por colhedora no dia.`:`Meta de ${nf(g.meta,0)} t por colhedora NÃO fecha: dá ${nf(r.maqreal,0)} t por colhedora no dia (precisa de ${nf(r.hc)} h cortando; tem ${nf(r.hcort)} h).`;}
+    else s2.hidden=true;
+    $("kpis").innerHTML=[
+      kpi("Entrega real da frente no dia",nf(r.frreal,0),"t",`Potencial: ${nf(r.frpot,0)} t · ${nf(r.hop,1)} h operando`),
+      kpi("Por colhedora no dia",nf(r.maqreal,0),"t",`${nf(r.turno,0)} t por turno · ${nf(r.tturno,1)} transb./turno`),
+      kpi("Ton/hora real da colhedora",nf(r.thr),"t/h",`Corte: ${nf(r.th)} t/h · manobra ${nf(r.pct,1)}%`),
+      kpi("Transbordos necessários",nf(r.rod,0),"rodízio",`Fixos: ${nf(r.fix,0)} · ciclo ${nf(r.ciclo)} min`,"straw"),
+      kpi("Caminhões por hora (real)",nf(r.trh),"trem./h",`ou ${nf(r.bih)} bitrens/h · ${nf(r.thrReal)} t/h`,"straw")
+    ].join("");
+    const pc=Math.min(100,r.frreal/r.frpot*100);$("fill").style.width=pc+"%";
+    $("fill").style.background=r.faltaT===0?"var(--ok)":(r.perdah/r.fh>0.2?"var(--bad)":"var(--warn)");
+    $("barLbl").textContent=`${nf(r.frreal,0)} de ${nf(r.frpot,0)} t no dia (${nf(pc,0)}%)`;
+    $("legend").innerHTML=`<span>Potencial da frente: <b>${nf(r.frpot,0)} t/dia</b></span><span>Real com transbordos: <b>${nf(r.frreal,0)} t/dia</b></span><span>Perda: <b>${nf(r.perdadia,0)} t/dia</b></span>`;
+    const p1=[row("Kg por metro","TCH × espaçamento ÷ 10",`${nf(g.tch,0)} × ${nf(g.esp)} ÷ 10`,nf(r.kgm),"kg/m"),
+      row("Ton/hora no corte","base, sem manobra",`${nf(r.kgm)} × ${nf(g.vel,1)}`,nf(r.th),"t/h")];
+    if(g.meta)p1.push(row("Hora de corte para a meta","meta ÷ velocidade ÷ kg/m",`${nf(g.meta,0)} ÷ ${nf(g.vel,1)} ÷ ${nf(r.kgm)}`,nf(r.hc),"h/dia"));
+    const p2=[row("Tempo cortando para encher 1 transbordo","carga ÷ ton/h no corte × 60",`${nf(g.carga)} ÷ ${nf(r.th)} × 60`,nf(r.cs),"min")];
+    if(mMan==="rua"){p2.push(row("Metros para encher 1 transbordo","carga ÷ TCH × metros de linha por ha",`${nf(g.carga)} ÷ ${nf(g.tch,0)} × ${nf(10000/g.esp,0)}`,nf(r.met),"m"));
+      p2.push(row("Manobras por transbordo","metros ÷ tamanho da rua",`${nf(r.met)} ÷ ${nf(g.rua,0)}`,nf(r.man),"manob."));}
+    if(mMan!=="pct"){p2.push(row("Tempo de manobra por transbordo","manobras × tempo de 1 manobra",`${nf(r.man)} × ${nf(g.tman,0)} s`,nf(r.mans),"s"));
+      p2.push(row("Porcentagem de manobra","manobra (s) ÷ tempo cortando (s) × 100",`${nf(r.mans)} ÷ ${nf(r.css)} × 100`,nf(r.pct),"%"));}
+    else p2.push(row("Porcentagem de manobra","do histórico (digitada)","valor digitado",nf(r.pct),"%"));
+    p2.push(row("Carregamento real","tempo cortando + manobra",`${nf(r.cs)} + ${nf(r.manm)}`,nf(r.cc),"min",true));
+    p2.push(row("Transbordos cheios por hora","60 ÷ carregamento real",`60 ÷ ${nf(r.cc)}`,nf(r.tph),"/h"));
+    p2.push(row("Ton/hora real da colhedora","transbordos por hora × carga",`${nf(r.tph)} × ${nf(g.carga)}`,nf(r.thr),"t/h",true));
+    p2.push(row("Entrega da frente por hora (potencial)","ton/h real × colhedoras",`${nf(r.thr)} × ${nf(g.n,0)}`,nf(r.fh),"t/h"));
+    const p3=[];
+    if(mCic==="calc"){p3.push(row("Trajeto carregado","raio (km) ÷ velocidade carregado × 60",`${nf(r.rk*1000,0)} m = ${nf(r.rk)} km ÷ ${nf(g.vc,0)} × 60`,nf(r.ida),"min"));
+      p3.push(row("Descarga no batedor","tempo médio","—",nf(g.desc),"min"));
+      p3.push(row("Trajeto vazio","raio (km) ÷ velocidade vazio × 60",`${nf(r.rk*1000,0)} m = ${nf(r.rk)} km ÷ ${nf(g.vv,0)} × 60`,nf(r.volta),"min"));
+      p3.push(row("Ciclo do transbordo","carregamento real + carregado + descarga + vazio",`${nf(r.cc)} + ${nf(r.ida)} + ${nf(g.desc)} + ${nf(r.volta)}`,nf(r.ciclo),"min",true));}
+    else p3.push(row("Ciclo do transbordo","medido no campo","valor digitado",nf(r.ciclo),"min",true));
+    p3.push(row("Ton/hora de 1 transbordo","carga ÷ ciclo × 60",`${nf(g.carga)} ÷ ${nf(r.ciclo)} × 60`,nf(r.tht),"t/h"));
+    p3.push(row("Transbordos necessários (conta)","entrega da frente ÷ ton/h do transbordo",`${nf(r.fh)} ÷ ${nf(r.tht)}`,nf(r.nec),""));
+    p3.push(row("Transbordos no rodízio","arredonda para cima",`${nf(r.nec)} → ${nf(r.rod,0)}`,nf(r.rod,0),"un.",true));
+    p3.push(row("Transbordos fixos","(ciclo ÷ carregamento, para cima) × colhedoras",`${nf(r.ciclo)} ÷ ${nf(r.cc)} → ${nf(r.fixc,0)} × ${nf(g.n,0)}`,nf(r.fix,0),"un."));
+    p3.push(row("Entrega real por hora","disponíveis × ton/h do transbordo (no máximo o potencial)",`${nf(g.disp,0)} × ${nf(r.tht)} = ${nf(r.cap)}`,nf(r.realh),"t/h",true));
+    const p4=[row("Horas disponíveis","24 × disponibilidade mecânica",`24 × ${nf(g.dm,1)}%`,nf(r.hdisp),"h"),
+      row("Horas de manutenção","24 − horas disponíveis",`24 − ${nf(r.hdisp)}`,nf(r.hman),"h"),
+      ...(mEsp==="sep"?[row("Horas perdidas sem a espera de transbordo","horas perdidas − espera de transbordo",`${nf(g.hperd,1)} − ${nf(r.hesp,1)}`,nf(r.hperdOut),"h")]:[]),
+      row("Horas operando","disponíveis − horas perdidas"+(mEsp==="sep"?" (sem a espera)":""),`${nf(r.hdisp)} − ${nf(r.hperdOut,1)}`,nf(r.hop),"h",true),
+      row("Horas cortando (elevador)","horas operando × tempo cortando ÷ carregamento real",`${nf(r.hop)} × ${nf(r.cs)} ÷ ${nf(r.cc)}`,nf(r.hcort),"h"),
+      row("Potencial por colhedora no dia","ton/h real × horas operando",`${nf(r.thr)} × ${nf(r.hop)}`,nf(r.maqdia,0),"t"),
+      row("Potencial da frente no dia","potencial por colhedora × colhedoras",`${nf(r.maqdia,0)} × ${nf(g.n,0)}`,nf(r.frpot,0),"t"),
+      (mEsp==="sep"?row("Entrega real da frente no dia","entrega real por hora × horas operando",`${nf(r.realh)} × ${nf(r.hop)}`,nf(r.frreal,0),"t",true)
+        :row("Entrega real da frente no dia","= potencial (a espera de transbordo já está nas horas perdidas)",`${nf(r.frpot,0)}`,nf(r.frreal,0),"t",true)),
+      row("Real por colhedora no dia","entrega real ÷ colhedoras",`${nf(r.frreal,0)} ÷ ${nf(g.n,0)}`,nf(r.maqreal,0),"t"),
+      row("Por colhedora por turno","real por colhedora ÷ 3",`${nf(r.maqreal,0)} ÷ 3`,nf(r.turno,0),"t"),
+      row("Transbordos por colhedora por turno","por turno ÷ carga",`${nf(r.turno,0)} ÷ ${nf(g.carga)}`,nf(r.tturno,1),"transb.")];
+    if(g.area){p4.push(row("Toneladas da fazenda","área × TCH",`${nf(g.area,0)} × ${nf(g.tch,0)}`,nf(r.ton,0),"t"));p4.push(row("Dias para terminar a fazenda","toneladas ÷ entrega real do dia",`${nf(r.ton,0)} ÷ ${nf(r.frreal,0)}`,nf(r.dias),"dias"));}
+    p4.push(row("Entrega real por hora operando","entrega real do dia ÷ horas operando",`${nf(r.frreal,0)} ÷ ${nf(r.hop)}`,nf(r.thrReal),"t/h"));
+    p4.push(row("Treminhões por hora (real)","entrega real por hora ÷ capacidade",`${nf(r.thrReal)} ÷ ${nf(g.trem,0)}`,nf(r.trh),"/h",true));
+    p4.push(row("Bitrens por hora (real)","entrega real por hora ÷ capacidade",`${nf(r.thrReal)} ÷ ${nf(g.bit,0)}`,nf(r.bih),"/h",true));
+    p4.push(row("Treminhões no dia","entrega real do dia ÷ capacidade",`${nf(r.frreal,0)} ÷ ${nf(g.trem,0)}`,nf(r.trd,1),""));
+    p4.push(row("Bitrens no dia","entrega real do dia ÷ capacidade",`${nf(r.frreal,0)} ÷ ${nf(g.bit,0)}`,nf(r.bid,1),""));
+    $("steps").innerHTML=part("1 · Colhedora andando (base)",p1)+part("2 · Carregamento com manobra",p2)+part("3 · Transbordos (por hora)",p3)+part("4 · O dia da frente (disponibilidade e horas perdidas)",p4);
+    save();
+  }
+  function resumo(){if(!last)return"";if(last.hora)return resumoHora();const{g,r}=last;return["*CanaCalc · Modo Dia*",
+    `TCH ${nf(g.tch,0)} · ${nf(g.vel,1)} km/h · ${nf(g.n,0)} colhedoras · DM ${nf(g.dm,0)}% · ${nf(g.hperd,1)} h perdidas`,
+    Number.isFinite(r.tchReal)?`TCH real no campo: ${nf(r.tchReal,1)} t/ha (${nf(g.mreal,0)} m por transbordo)`:null,
+    `Manobra ${nf(r.pct,1)}% · ton/h real por colhedora ${nf(r.thr)}`,
+    `Horas operando no dia: ${nf(r.hop,1)} h`,
+    `Potencial da frente: ${nf(r.frpot,0)} t/dia`,
+    `Transbordos: ${nf(r.rod,0)} no rodízio / ${nf(r.fix,0)} fixos (ciclo ${nf(r.ciclo)} min)`,
+    `Com ${nf(g.disp,0)} transbordos: entrega real ${nf(r.frreal,0)} t/dia (${nf(r.maqreal,0)} t por colhedora)`,
+    `Caminhões por hora (real): ${nf(r.trh)} treminhões ou ${nf(r.bih)} bitrens`,
+    g.meta?`Meta ${nf(g.meta,0)} t/colhedora: ${r.maqreal>=g.meta?"atingível":"não fecha"} · hora de corte ${nf(r.hc)} h`:null,
+    g.area?`Fazenda: ${nf(r.ton,0)} t em ${nf(r.dias)} dias`:null].filter(Boolean).join("\n");}
+  /* ---------- Modo Hora: resultado aparece conforme os dados chegam ---------- */
+  function calcHora(){
+    const tr=tchReal();
+    const g={};IDS.forEach(k=>g[k]=num(k));
+    const zero=["disp","pctman","nman"];
+    const ok=(...ks)=>ks.every(k=>g[k]!=null&&Number.isFinite(g[k])&&(zero.includes(k)?g[k]>=0:g[k]>0));
+    const F=x=>typeof x==="number"&&Number.isFinite(x);
+    const r={tchReal:tr};
+    if(ok("tch","esp")) r.kgm=g.tch*g.esp/10;
+    if(F(r.kgm)&&ok("vel")) r.th=r.kgm*g.vel;
+    if(F(r.kgm)&&ok("vel","meta")) r.hc=g.meta/g.vel/r.kgm;
+    if(F(r.th)&&ok("carga")){r.cs=g.carga/r.th*60; r.css=r.cs*60;}
+    if(ok("carga","tch","esp")) r.met=g.carga/g.tch*10000/g.esp;
+    if(mMan==="rua"){
+      if(F(r.met)&&ok("rua")) r.man=r.met/g.rua;
+      if(F(r.man)&&ok("tman")) r.mans=r.man*g.tman;
+    } else if(mMan==="qtd"){
+      if(ok("nman","tman")){r.man=g.nman; r.mans=g.nman*g.tman;}
+    } else if(ok("pctman")){r.pct=g.pctman; if(F(r.css)) r.mans=r.css*r.pct/100;}
+    if(mMan!=="pct"&&F(r.mans)&&F(r.css)) r.pct=r.mans/r.css*100;
+    if(!F(r.pct)&&mMan==="rua"&&ok("vel","rua","tman")){r.pct=g.tman*g.vel/(3.6*g.rua)*100; r.pctDireto=true;}
+    if(F(r.mans)) r.manm=r.mans/60;
+    if(F(r.cs)&&F(r.manm)){r.cc=r.cs+r.manm; r.tph=60/r.cc; r.thr=r.tph*g.carga;}
+    else if(F(r.th)&&F(r.pct)){r.thr=r.th/(1+r.pct/100); r.thrDireto=true;}
+    if(F(r.thr)&&ok("n")) r.fh=r.thr*g.n;
+    if(ok("meta","n")) r.fd=g.meta*g.n;
+    if(F(r.fh)&&ok("trem")) r.trh=r.fh/g.trem;
+    if(F(r.fh)&&ok("bit")) r.bih=r.fh/g.bit;
+    if(ok("area","tch")) r.ton=g.area*g.tch;
+    if(F(r.ton)&&F(r.fd)) r.dias=r.ton/r.fd;
+    if(mCic==="calc"){
+      if(ok("raio")) r.rk=g.raio>30?g.raio/1000:g.raio;
+      if(F(r.rk)&&ok("vc")) r.ida=r.rk/g.vc*60;
+      if(F(r.rk)&&ok("vv")) r.volta=r.rk/g.vv*60;
+      if(ok("desc")) r.desc=g.desc;
+      if(F(r.ida)&&F(r.volta)&&F(r.desc)){r.trajetos=r.ida+r.desc+r.volta; if(F(r.cc)) r.ciclo=r.cc+r.trajetos;}
+    } else if(ok("ciclo")) r.ciclo=g.ciclo;
+    if(F(r.ciclo)&&ok("carga")) r.tht=g.carga/r.ciclo*60;
+    if(F(r.tht)&&F(r.fh)){r.nec=r.fh/r.tht; r.rod=Math.ceil(r.nec-1e-9);}
+    if(F(r.ciclo)&&F(r.cc)&&ok("n")){r.fixc=Math.ceil(r.ciclo/r.cc-1e-9); r.fix=r.fixc*g.n;}
+    if(F(r.tht)&&ok("disp")) r.cap=g.disp*r.tht;
+    if(F(r.cap)&&F(r.fh)){r.real=Math.min(r.cap,r.fh); r.perda=r.fh-r.real;}
+    if(F(r.real)&&ok("trem")) r.trr=r.real/g.trem;
+    if(F(r.real)&&ok("bit")) r.bir=r.real/g.bit;
+    if(F(r.rod)&&ok("disp")) r.faltaT=Math.max(0,r.rod-g.disp);
+    last={g,r,hora:true};
+    $("status2").hidden=true;
+    const st=$("status"),falt=[];
+    if(!F(r.th)) falt.push("colhedora (TCH, espaçamento, velocidade)");
+    if(!F(r.thr)) falt.push(mMan==="pct"?"% de manobra":mMan==="qtd"?"manobras e tempo de manobra":"rua e tempo de manobra");
+    if(!ok("carga")) falt.push("carga do transbordo");
+    if(!F(r.fh)) falt.push("nº de colhedoras");
+    if(!F(r.ciclo)) falt.push(mCic==="calc"?"raio, velocidades e descarga do transbordo":"ciclo do campo");
+    if(!ok("disp")) falt.push("transbordos disponíveis");
+    if(F(r.faltaT)&&F(r.real)){
+      if(r.faltaT===0){st.className="status ok";$("statusTxt").textContent=`Transbordo suficiente: ${nf(g.disp,0)} disponíveis para ${nf(r.rod,0)} necessários no rodízio. A frente entrega tudo.`;}
+      else{st.className=(r.perda/r.fh>0.2?"status bad":"status warn");$("statusTxt").textContent=`Faltam ${nf(r.faltaT,0)} transbordo${r.faltaT>1?"s":""}: com ${nf(g.disp,0)} disponíveis a frente perde ${nf(r.perda)} t/h (${nf(r.perda/r.fh*100,1)}%).`;}
+    } else {st.className="status idle";$("statusTxt").textContent=(F(r.th)?"Já calculado o que dá com os dados digitados. ":"")+"Para o resto, falta: "+falt.join("; ")+".";}
+    const V=(x,d=2)=>F(x)?nf(x,d):"—";
+    $("kpis").innerHTML=[
+      kpi("Ton/hora real da colhedora",V(r.thr),"t/h",F(r.th)?`Base sem manobra: ${nf(r.th)} t/h`+(F(r.pct)?` · manobra ${nf(r.pct,1)}%`:""):"Preencha a colhedora"),
+      kpi("Entrega da frente (potencial)",V(r.fh),"t/h",F(r.fh)?`${nf(g.n,0)} colhedoras`+(F(r.hc)?` · hora de corte ${nf(r.hc)} h/dia`:""):"Precisa da ton/hora real e do nº de colhedoras"),
+      kpi("Transbordos necessários",F(r.rod)?nf(r.rod,0):"—","rodízio",F(r.ciclo)?(F(r.fix)?`Fixos: ${nf(r.fix,0)} · `:"")+`ciclo ${nf(r.ciclo)} min`:"Precisa do ciclo","straw"),
+      kpi("Entrega real",V(r.real),"t/h",F(r.real)?`Com ${nf(g.disp,0)} transbordos disponíveis`:"Precisa dos transbordos disponíveis","straw"),
+      kpi("Caminhões reais por hora",V(r.trr),"trem.",F(r.bir)?`ou ${nf(r.bir)} bitrens por hora`:"","straw")
+    ].join("");
+    if(F(r.real)&&F(r.fh)){
+      const pct=Math.min(100,r.real/r.fh*100);
+      $("fill").style.width=pct+"%";
+      $("fill").style.background=r.faltaT===0?"var(--ok)":(r.perda/r.fh>0.2?"var(--bad)":"var(--warn)");
+      $("barLbl").textContent=`${nf(r.real)} de ${nf(r.fh)} t/h (${nf(pct,0)}%)`;
+      $("legend").innerHTML=`<span>Capacidade dos transbordos: <b>${nf(r.cap)} t/h</b></span><span>Potencial da frente: <b>${nf(r.fh)} t/h</b></span><span>Perda: <b>${nf(r.perda)} t/h</b></span>`;
+    } else {$("fill").style.width="0%";$("barLbl").textContent="—";$("legend").innerHTML="";}
+    const R=(cond,...a)=>cond?row(...a):"";
+    const p1=[
+      R(F(r.kgm),"Kg por metro","TCH × espaçamento ÷ 10",`${nf(g.tch,0)} × ${nf(g.esp,2)} ÷ 10`,V(r.kgm),"kg/m"),
+      R(F(r.th),"Ton/hora no corte","só a base, sem manobra",`${V(r.kgm)} × ${nf(g.vel,1)} km/h`,V(r.th),"t/h"),
+    ];
+    const p2=[
+      R(F(r.cs),"Tempo cortando para encher 1 transbordo","carga ÷ ton/h no corte × 60",`${nf(g.carga,2)} ÷ ${V(r.th)} × 60`,V(r.cs),"min"),
+      R(F(r.met)&&mMan==="rua","Metros para encher 1 transbordo","carga ÷ TCH × metros de linha por ha",`${nf(g.carga,2)} ÷ ${nf(g.tch,0)} × ${F(g.esp)?nf(10000/g.esp,0):"—"}`,V(r.met),"m"),
+      R(F(r.man)&&mMan==="rua","Manobras por transbordo","metros ÷ tamanho da rua",`${V(r.met)} ÷ ${nf(g.rua,0)}`,V(r.man),"manobras"),
+      R(F(r.mans)&&mMan!=="pct","Tempo de manobra","manobras × tempo de 1 manobra",`${V(r.man)} × ${nf(g.tman,0)} s`,V(r.mans),"s"),
+      (r.pctDireto?R(F(r.pct),"Porcentagem de manobra","tempo de 1 manobra × velocidade ÷ (3,6 × rua) × 100 — sem precisar da carga",`${nf(g.tman,0)} × ${nf(g.vel,1)} ÷ (3,6 × ${nf(g.rua,0)}) × 100`,V(r.pct),"%",true)
+        :mMan==="pct"?R(F(r.pct),"Porcentagem de manobra","do histórico (digitada)","valor digitado",V(r.pct),"%")
+        :R(F(r.pct),"Porcentagem de manobra","manobra (s) ÷ tempo cortando (s) × 100",`${V(r.mans)} ÷ ${V(r.css)} × 100`,V(r.pct),"%",true)),
+      R(F(r.manm),"Tempo de manobra em minutos",mMan==="pct"?"tempo cortando × % ÷ 100":"manobra (s) ÷ 60",mMan==="pct"?`${V(r.cs)} × ${V(r.pct)} ÷ 100`:`${V(r.mans)} ÷ 60`,V(r.manm),"min"),
+      R(F(r.cc),"Carregamento real","tempo cortando + manobra (min)",`${V(r.cs)} + ${V(r.manm)}`,V(r.cc),"min",true),
+      R(F(r.tph),"Transbordos cheios por hora","60 ÷ carregamento real",`60 ÷ ${V(r.cc)}`,V(r.tph),"/h"),
+      (r.thrDireto?R(F(r.thr),"Ton/hora real da colhedora","ton/h no corte ÷ (1 + % de manobra) — sem precisar da carga",`${V(r.th)} ÷ (1 + ${V(r.pct)}%)`,V(r.thr),"t/h",true)
+        :R(F(r.thr),"Ton/hora real da colhedora","transbordos por hora × carga",`${V(r.tph)} × ${nf(g.carga,2)}`,V(r.thr),"t/h",true)),
+    ];
+    const p3=[
+      R(F(r.hc),"Hora de corte para bater a meta","meta ÷ velocidade ÷ kg/m (só o tempo cortando)",`${nf(g.meta,0)} ÷ ${nf(g.vel,1)} ÷ ${V(r.kgm)}`,V(r.hc),"h/dia",true),
+      R(F(r.fh),"Entrega da frente por hora (potencial)","ton/h real × colhedoras, se todos os transbordos derem conta",`${V(r.thr)} × ${nf(g.n,0)}`,V(r.fh),"t/h",true),
+      R(F(r.fd),"Entrega da frente por dia (meta)","meta × colhedoras",`${nf(g.meta,0)} × ${nf(g.n,0)}`,V(r.fd,0),"t/dia"),
+      R(F(r.ton),"Toneladas da fazenda","área × TCH",`${nf(g.area,0)} × ${nf(g.tch,0)}`,V(r.ton,0),"t"),
+      R(F(r.dias),"Dias para terminar a fazenda","toneladas ÷ entrega por dia (meta)",`${V(r.ton,0)} ÷ ${V(r.fd,0)}`,V(r.dias),"dias"),
+    ];
+    const p4=[];
+    if(mCic==="calc"){
+      p4.push(R(F(r.ida),"Trajeto carregado","raio (km) ÷ velocidade carregado × 60",`${F(r.rk)?nf(r.rk*1000,0):"—"} m = ${V(r.rk)} km ÷ ${nf(g.vc,0)} × 60`,V(r.ida),"min"));
+      p4.push(R(F(r.desc),"Descarga no batedor","tempo médio","—",V(r.desc),"min"));
+      p4.push(R(F(r.volta),"Trajeto vazio","raio (km) ÷ velocidade vazio × 60",`${F(r.rk)?nf(r.rk*1000,0):"—"} m = ${V(r.rk)} km ÷ ${nf(g.vv,0)} × 60`,V(r.volta),"min"));
+      p4.push(R(F(r.ciclo),"Ciclo do transbordo","carregamento real + carregado + descarga + vazio",`${V(r.cc)} + ${V(r.ida)} + ${V(r.desc)} + ${V(r.volta)}`,V(r.ciclo),"min",true));
+    } else p4.push(R(F(r.ciclo),"Ciclo do transbordo","medido no campo","valor digitado",V(r.ciclo),"min",true));
+    p4.push(R(F(r.tht),"Ton/hora de 1 transbordo","carga ÷ ciclo × 60",`${nf(g.carga,2)} ÷ ${V(r.ciclo)} × 60`,V(r.tht),"t/h"));
+    p4.push(R(F(r.rod),"Transbordos no rodízio","entrega da frente ÷ ton/h do transbordo, para cima",`${V(r.fh)} ÷ ${V(r.tht)} = ${V(r.nec)} → ${V(r.rod,0)}`,V(r.rod,0),"un.",true));
+    p4.push(R(F(r.fix),"Transbordos fixos","(ciclo ÷ carregamento, para cima) × colhedoras",`${V(r.ciclo)} ÷ ${V(r.cc)} → ${V(r.fixc,0)} × ${nf(g.n,0)}`,V(r.fix,0),"un."));
+    p4.push(R(F(r.real),"Entrega real com os disponíveis","disponíveis × ton/h do transbordo (no máximo a entrega da frente)",`${nf(g.disp,0)} × ${V(r.tht)} = ${V(r.cap)}`,V(r.real),"t/h",true));
+    p4.push(R(F(r.perda),"Perda por falta de transbordo","entrega da frente − entrega real",`${V(r.fh)} − ${V(r.real)}`,V(r.perda),"t/h"));
+    p4.push(R(F(r.trr),"Treminhões por hora (real)","entrega real ÷ capacidade",`${V(r.real)} ÷ ${nf(g.trem,0)}`,V(r.trr),"/h",true));
+    p4.push(R(F(r.bir),"Bitrens por hora (real)","entrega real ÷ capacidade",`${V(r.real)} ÷ ${nf(g.bit,0)}`,V(r.bir),"/h"));
+    const P=(t,rows)=>{const x=rows.filter(Boolean);return x.length?part(t,x):"";};
+    $("steps").innerHTML=P("1 · Colhedora andando (base)",p1)+P("2 · Carregamento com manobra",p2)+P("3 · Produção da frente (potencial)",p3)+P("4 · Transbordos",p4);
+    save();
+  }
+  function resumoHora(){
+    if(!last||!Number.isFinite(last.r.fh))return "";const {g,r}=last;
+    return [
+      "*CanaCalc · Modo Hora*",
+      `TCH ${nf(g.tch,0)} · ${nf(g.vel,1)} km/h · ${nf(g.n,0)} colhedoras`,
+      Number.isFinite(r.tchReal)?`TCH real no campo: ${nf(r.tchReal,1)} t/ha (${nf(g.mreal,0)} m por transbordo)`:null,
+      `Manobra: ${nf(r.pct,1)}% · carregamento real ${nf(r.cc)} min`,
+      `Ton/hora real por colhedora: ${nf(r.thr)} t/h`,
+      Number.isFinite(r.hc)?`Hora de corte para ${nf(g.meta,0)} t: ${nf(r.hc)} h`:null,
+      `Entrega da frente (potencial): ${nf(r.fh)} t/h`,
+      Number.isFinite(r.ciclo)?`Ciclo do transbordo: ${nf(r.ciclo)} min`:null,
+      Number.isFinite(r.rod)?`Transbordos necessários: ${nf(r.rod,0)} no rodízio / ${nf(r.fix,0)} fixos`:null,
+      Number.isFinite(r.real)?`Com ${nf(g.disp,0)} transbordos: entrega real ${nf(r.real)} t/h (perda ${nf(r.perda)} t/h)`:null,
+      Number.isFinite(r.trr)?`Treminhões/h: ${nf(r.trr)} · Bitrens/h: ${nf(r.bir)}`:null,
+      Number.isFinite(r.dias)?`Fazenda: ${nf(r.ton,0)} t em ${nf(r.dias)} dias`:null
+    ].filter(Boolean).join("\n");
+  }
+  $("actForm").addEventListener("submit",e=>{e.preventDefault();const r=lerCodigo($("code").value);const m=$("amsg");
+    if(!r){m.style.color="var(--bad)";m.textContent="Código inválido. Confira as letras e os números (ex.: CANA-B7K2-Q9XM).";return;}
+    if(r.bloq){m.style.color="var(--bad)";m.textContent="Este código foi bloqueado. Fale com o suporte pela Hotmart.";return;}
+    if(plano==="completo"&&r.plano==="basico"){m.style.color="var(--warn)";m.textContent="Você já tem o plano Completo.";return;}
+    plano=r.plano;LS.set("canacalc_plano",JSON.stringify({codigo:r.codigo,em:Date.now()}));
+    if(exemplo){exemplo=false;}
+    aplicarPlano(false);$("code").value="";toast("Plano "+rotuloPlano()+" ativado. Bom trabalho!");window.scrollTo({top:0,behavior:"smooth"});});
+  $("seeDemo").addEventListener("click",()=>{$("planCard").hidden=true;$("calcArea").scrollIntoView({behavior:"smooth"});});
+  $("demoAct").addEventListener("click",()=>abrirPlano());
+  $("btnPlano").addEventListener("click",()=>{if($("planCard").hidden||!plano)abrirPlano(plano==="completo"?"Seu plano Completo está ativo neste aparelho.":"");else $("planCard").hidden=true;});
+  $("modoHora").addEventListener("click",()=>setModo("hora"));
+  $("modoDia").addEventListener("click",()=>setModo("dia"));
+  IDS.forEach(k=>$(k).addEventListener("input",()=>{exemplo=false;calc();}));
+  $("mRua").addEventListener("click",()=>setMan("rua"));$("mQtd").addEventListener("click",()=>setMan("qtd"));$("mPct").addEventListener("click",()=>setMan("pct"));
+  $("eInc").addEventListener("click",()=>setEsp("inc"));$("eSep").addEventListener("click",()=>setEsp("sep"));
+  $("cCalc").addEventListener("click",()=>setCic("calc"));$("cCampo").addEventListener("click",()=>setCic("campo"));
+  $("useTch").addEventListener("click",()=>{const t=tchReal();if(t){$("tch").value=toInput(Math.round(t*10)/10);exemplo=false;calc();toast("TCH real aplicado: "+nf(t,1)+" t/ha");}});
+  $("clear").addEventListener("click",()=>{exemplo=false;fill({esp:1.5,trem:110,bit:75});calc();});
+  $("ex").addEventListener("click",()=>{exemplo=true;fill(EX);calc();});
+  function abrirResumo(){const t=resumo();if(!t){toast("Preencha os dados primeiro");return;}
+    const ta=$("dlgTxt");ta.value=t;$("dlgWa").href="https://wa.me/?text="+encodeURIComponent(t);$("dlg").hidden=false;
+    setTimeout(()=>{ta.focus();ta.select();},50);}
+  async function copiar(){const ta=$("dlgTxt");ta.focus();ta.select();ta.setSelectionRange(0,ta.value.length);
+    let ok=false;try{await navigator.clipboard.writeText(ta.value);ok=true;}catch(e){}
+    if(!ok){try{ok=document.execCommand("copy");}catch(e){ok=false;}}
+    toast(ok?"Resumo copiado. É só colar no WhatsApp.":"Não deu para copiar sozinho: segure o dedo no texto e escolha Copiar.");}
+  $("copy").addEventListener("click",abrirResumo);
+  $("dlgCopy").addEventListener("click",copiar);
+  $("dlgClose").addEventListener("click",()=>{$("dlg").hidden=true;});
+  $("dlg").addEventListener("click",e=>{if(e.target.id==="dlg")$("dlg").hidden=true;});
+  document.addEventListener("keydown",e=>{if(e.key==="Escape")$("dlg").hidden=true;});
+  $("form").addEventListener("submit",e=>e.preventDefault());
+  if(!load()){exemplo=true;fill(EX);setModo("hora",true);}
+  calc();
+  try{const s=JSON.parse(LS.get("canacalc_sessao")||"null");if(s&&s.email)entrar(s);}catch(e){}
+}
+</script>
+<script>if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost")){addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{});});}</script>
+</body>
+</html>
