@@ -7,6 +7,12 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="description" content="App de cálculo da colheita de cana: tonelada por hora real com manobra, transbordos, caminhões, TCH real e entrega do dia. Funciona no celular, até sem internet.">
+<meta property="og:title" content="CanaCalc: quanto sua frente entrega por hora de verdade?">
+<meta property="og:description" content="Tonelada por hora com manobra, transbordos, caminhões, TCH real e meta do dia. Para líder de frente, encarregado e monitor de colheita.">
+<meta property="og:image" content="https://canacalc.github.io/og.jpg">
+<meta property="og:url" content="https://canacalc.github.io/">
+<meta property="og:type" content="website">
 <title>CanaCalc</title>
 <meta name="claude:search" content="CanaCalc, um app de cálculo de colheita de cana com dois modos: Modo Hora (tonelada por hora, transbordos e caminhões) e Modo Dia (com disponibilidade mecânica e horas perdidas). Abre numa tela de login com foto de colhedora carregando o transbordo e, depois de entrar, mostra a calculadora: dados da lavoura à esquerda e resultados, caminhões e transbordos à direita. Tons de verde-escuro e palha, com resumo pronto para o WhatsApp.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -53,6 +59,241 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 </style>
 </head>
 <body>
+
+<style>
+/* Página de vendas: aparece antes do login para quem ainda não tem conta */
+.venda{position:fixed;inset:0;z-index:50;overflow:auto;background:var(--bg);color:var(--ink);-webkit-overflow-scrolling:touch}
+.v-hero{position:relative;color:#fff;background:#24361F;overflow:hidden}
+.v-hero img.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 55%}
+.v-hero .sh{position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,22,12,.55) 0%,rgba(10,22,12,.78) 70%,rgba(10,22,12,.92) 100%)}
+.v-in{position:relative;max-width:680px;margin:0 auto;padding:0 20px}
+.v-hero .v-in{padding-top:26px;padding-bottom:40px;min-height:min(100svh,760px);display:flex;flex-direction:column;gap:22px}
+.v-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.v-logo{display:flex;align-items:center;gap:8px;font-family:var(--display);font-weight:700;font-size:26px}
+.v-logo .c2{color:#E2B85A}
+.v-entrar{background:none;border:1px solid rgba(255,255,255,.45);color:#fff;border-radius:999px;padding:8px 16px;font-weight:600;font-size:14px;cursor:pointer}
+.v-hero .v-mid{margin-top:auto;display:flex;flex-direction:column;gap:14px}
+.v-kick{margin:0;color:#E2B85A;font-weight:600;font-size:14px;letter-spacing:.3px;text-transform:uppercase}
+.v-hero h1{margin:0;font-family:var(--display);font-weight:700;font-size:clamp(38px,10vw,58px);line-height:1.02}
+.v-hero h1 em{font-style:normal;color:#E2B85A}
+.v-hero .v-sub{margin:0;font-size:17px;color:#E4EBDF;max-width:34em}
+.v-ctas{display:flex;flex-direction:column;gap:10px;margin-top:6px}
+.v-btn{display:flex;align-items:center;justify-content:center;height:54px;border-radius:12px;font-weight:600;font-size:17px;text-decoration:none;cursor:pointer;border:0;padding:0 18px;text-align:center}
+.v-btn.gold{background:#E2B85A;color:#1B2418}
+.v-btn.ghost{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.4)}
+.v-btn.green{background:var(--accent);color:#fff}
+:root[data-theme="dark"] .v-btn.green{color:#10200f}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .v-btn.green{color:#10200f}}
+.v-note{margin:0;font-size:13px;color:#C9D4C2}
+.v-sec{padding:40px 0;border-bottom:1px solid var(--line)}
+.v-sec h2{margin:0 0 14px;font-family:var(--display);font-weight:700;font-size:32px;line-height:1.08}
+.v-sec h2 em{font-style:normal;color:var(--straw-ink)}
+.v-sec p{margin:0 0 12px;font-size:16px}
+.v-muted{color:var(--muted)}
+.v-list{list-style:none;margin:14px 0;padding:0;display:flex;flex-direction:column;gap:10px}
+.v-list li{display:flex;gap:10px;font-size:16px;align-items:flex-start}
+.v-list li::before{content:"";flex:0 0 10px;height:10px;margin-top:7px;border-radius:50%;background:var(--straw)}
+.v-list.ok li::before{background:var(--ok)}
+.v-list.no li::before{background:var(--bad)}
+.v-bridge{margin-top:18px;font-family:var(--display);font-weight:600;font-size:22px;color:var(--accent)}
+.v-feat{display:flex;flex-direction:column;gap:30px;margin-top:8px}
+.v-f{display:flex;flex-direction:column;gap:12px}
+.v-f h3{margin:0;font-family:var(--display);font-weight:700;font-size:24px}
+.v-f p{margin:0}
+.v-shot{border-radius:16px;overflow:hidden;border:6px solid #1E3424;background:#101710;max-width:420px}
+.v-shot img{display:block;width:100%;height:auto}
+.v-steps{counter-reset:s;list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:14px}
+.v-steps li{counter-increment:s;display:flex;gap:14px;align-items:flex-start;font-size:16px}
+.v-steps li::before{content:counter(s);flex:0 0 34px;height:34px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-family:var(--display);font-weight:700;font-size:19px;display:flex;align-items:center;justify-content:center}
+.v-quem{display:grid;gap:18px}
+.v-box{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.v-box h3{margin:0 0 4px;font-size:16px}
+.v-anc{background:var(--warn-soft);border-radius:14px;padding:16px 18px;margin:6px 0 22px}
+.v-anc strong{color:var(--warn)}
+.v-plans{display:grid;gap:16px}
+.v-plan{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:10px}
+.v-plan.top{border:2px solid var(--straw)}
+.v-plan .tag{align-self:flex-start;background:var(--straw);color:#1B2418;font-size:12px;font-weight:700;border-radius:6px;padding:2px 8px}
+.v-plan h3{margin:0;font-family:var(--display);font-weight:700;font-size:26px}
+.v-price{font-family:var(--display);font-weight:700;font-size:44px;line-height:1}
+.v-price small{font-family:var(--body);font-weight:500;font-size:14px;color:var(--muted)}
+.v-plan .v-list{margin:4px 0 6px}
+.v-gar{display:flex;gap:14px;align-items:flex-start}
+.v-gar .seal{flex:0 0 64px;height:64px;border-radius:50%;background:var(--ok-soft);color:var(--ok);display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:700;font-size:22px;line-height:1;text-align:center}
+.v-faq details{border-bottom:1px solid var(--line);padding:12px 0}
+.v-faq summary{font-weight:600;font-size:16px;cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:12px}
+.v-faq summary::after{content:"+";font-family:var(--display);font-size:22px;line-height:1;color:var(--muted)}
+.v-faq details[open] summary::after{content:"–"}
+.v-faq details p{margin:8px 0 0;color:var(--muted)}
+.v-end{padding:44px 0 56px;text-align:center}
+.v-end h2{margin:0 0 10px;font-family:var(--display);font-weight:700;font-size:32px}
+.v-end .v-ctas{max-width:420px;margin:18px auto 0}
+.v-foot{font-size:12.5px;color:var(--muted);text-align:center;padding:0 20px 28px}
+@media (min-width:760px){
+  .v-ctas{flex-direction:row}.v-ctas .v-btn{flex:1}
+  .v-quem,.v-plans{grid-template-columns:1fr 1fr}
+  .v-f{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:center}
+}
+</style>
+<section class="venda" id="venda" hidden aria-label="Conheça o CanaCalc">
+  <header class="v-hero">
+    <img class="bg" src="colheita.jpg" alt="">
+    <div class="sh"></div>
+    <div class="v-in">
+      <div class="v-top">
+        <div class="v-logo">
+          <svg width="34" height="34" viewBox="0 0 64 64" aria-hidden="true">
+            <path d="M47 17 A 21 21 0 1 0 47 47" fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round"/>
+            <path d="M47 17 C 49 8, 56 3, 63 2 C 61 10, 56 16, 47 17 Z" fill="#8DBF5E"/>
+            <rect x="23" y="26" width="16" height="4" rx="2" fill="#E2B85A"/>
+            <rect x="23" y="34" width="16" height="4" rx="2" fill="#E2B85A"/>
+          </svg>
+          <span>Cana<span class="c2">Calc</span></span>
+        </div>
+        <button type="button" class="v-entrar" data-v="entrar">Já tenho conta</button>
+      </div>
+      <div class="v-mid">
+        <p class="v-kick">Para líder de frente, encarregado e monitor de colheita</p>
+        <h1>Quanto sua frente entrega <em>por hora de verdade?</em></h1>
+        <p class="v-sub">O CanaCalc faz a conta da frente em segundos: tonelada por hora com a manobra, transbordos, caminhões e TCH real. Quando o controle chamar no rádio, você responde com o número certo.</p>
+        <div class="v-ctas">
+          <button type="button" class="v-btn gold" data-v="testar">Testar grátis</button>
+          <a class="v-btn ghost" href="#v-planos">Ver os planos</a>
+        </div>
+        <p class="v-note">Funciona no celular, até sem internet. Pagamento único, sem mensalidade.</p>
+      </div>
+    </div>
+  </header>
+
+  <div class="v-in">
+    <section class="v-sec">
+      <h2>A conta que todo turno pede, <em>e ninguém tem tempo de fazer</em></h2>
+      <p>"QAP, frente. Qual seu potencial? Qual sua capacidade de entrega?" E a resposta sai de cabeça, no caderno ou na calculadora do celular, com o trator parado esperando.</p>
+      <ul class="v-list">
+        <li>A falta de transbordo só aparece quando a colhedora já está parada.</li>
+        <li>A manobra quase nunca entra na conta, e a tonelada por hora sai otimista.</li>
+        <li>O TCH vem do chute ou da estimativa, não do talhão que você está colhendo.</li>
+        <li>Se a meta do dia fecha, você só descobre no fim do turno.</li>
+      </ul>
+      <p class="v-bridge">E se essa conta já estivesse pronta no seu bolso?</p>
+    </section>
+
+    <section class="v-sec">
+      <h2>O que o CanaCalc mostra na hora</h2>
+      <div class="v-feat">
+        <div class="v-f">
+          <div><h3>Tonelada por hora real, com a manobra</h3><p class="v-muted">Coloque TCH, espaçamento, velocidade e a manobra da sua frente. O app mostra a t/h de cada colhedora e da frente, e quantos caminhões por hora (treminhão e bitrem).</p></div>
+          <div class="v-shot"><img src="lp-th.jpg" alt="Tela do CanaCalc com tonelada por hora real e caminhões por hora" loading="lazy" width="640" height="717"></div>
+        </div>
+        <div class="v-f">
+          <div><h3>Quantos transbordos precisa, e quanto perde se faltar</h3><p class="v-muted">O app calcula os transbordos no rodízio e fixos. Se faltar um, ele mostra na hora quanto a frente deixa de entregar.</p></div>
+          <div class="v-shot"><img src="lp-tr.jpg" alt="Tela do CanaCalc mostrando a perda da frente por falta de transbordo" loading="lazy" width="640" height="936"></div>
+        </div>
+        <div class="v-f">
+          <div><h3>TCH real pelos metros do transbordo</h3><p class="v-muted">Não sabe o TCH da área? Meça quantos metros a colhedora anda para encher um transbordo. O app calcula o TCH real do talhão.</p></div>
+          <div class="v-shot"><img src="lp-tch.jpg" alt="Tela do CanaCalc com o cálculo do TCH real pelos metros" loading="lazy" width="640" height="426"></div>
+        </div>
+        <div class="v-f">
+          <div><h3>Modo Dia: a meta fecha ou não?</h3><p class="v-muted">No plano Completo, junte a disponibilidade mecânica e as horas perdidas. O app mostra a entrega do dia por colhedora e por turno, e se a meta fecha.</p></div>
+          <div class="v-shot"><img src="lp-dia.jpg" alt="Tela do Modo Dia do CanaCalc com a entrega do dia e a meta" loading="lazy" width="640" height="1007"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="v-sec">
+      <h2>Como funciona</h2>
+      <ol class="v-steps">
+        <li>Digite os números da sua frente: TCH, colhedoras, manobra e transbordos.</li>
+        <li>O resultado aparece enquanto você digita. Os números ficam salvos no celular.</li>
+        <li>Toque em "Resumo para WhatsApp" e mande pronto para o encarregado ou o controle.</li>
+      </ol>
+    </section>
+
+    <section class="v-sec">
+      <h2>Feito por quem vive a frente</h2>
+      <p>O CanaCalc foi criado por um líder de frente de colheita, com as contas que ele mesmo faz no turno. Não é planilha de escritório: são os números que o campo e o controle pedem.</p>
+      <div class="v-quem">
+        <div class="v-box">
+          <h3>É para você se:</h3>
+          <ul class="v-list ok">
+            <li>Você é líder de frente, encarregado, monitor ou supervisor de colheita.</li>
+            <li>Precisa responder o controle rápido e com número certo.</li>
+            <li>Quer saber antes do turno se a meta fecha.</li>
+          </ul>
+        </div>
+        <div class="v-box">
+          <h3>Não é para você se:</h3>
+          <ul class="v-list no">
+            <li>Procura um sistema de gestão completo da usina.</li>
+            <li>Não trabalha com colheita mecanizada de cana.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="v-sec" id="v-planos">
+      <h2>Escolha seu plano</h2>
+      <div class="v-anc">Quanto custa uma frente rodando o turno inteiro com <strong>1 transbordo a menos</strong>? No exemplo do app, são <strong>10% da entrega</strong> que ficam no campo. O CanaCalc mostra isso antes de acontecer.</div>
+      <div class="v-plans">
+        <div class="v-plan">
+          <h3>Básico</h3>
+          <div class="v-price" data-v="pBas">R$ 37 <small>pagamento único</small></div>
+          <ul class="v-list">
+            <li>Modo Hora: tonelada por hora real com manobra</li>
+            <li>Transbordos no rodízio e fixos, e a perda por falta</li>
+            <li>Caminhões por hora e TCH real pelos metros</li>
+            <li>Resumo pronto para o WhatsApp</li>
+          </ul>
+          <a class="v-btn green" data-v="buyBas" href="#" target="_blank" rel="noopener">Comprar o Básico</a>
+        </div>
+        <div class="v-plan top">
+          <span class="tag">MAIS COMPLETO</span>
+          <h3>Completo</h3>
+          <div class="v-price" data-v="pCom">R$ 67 <small>pagamento único</small></div>
+          <ul class="v-list">
+            <li>Tudo do Básico</li>
+            <li>Modo Dia: disponibilidade mecânica e horas perdidas</li>
+            <li>Entrega do dia, por colhedora e por turno</li>
+            <li>Diz se a meta fecha e quantas horas de corte faltam</li>
+          </ul>
+          <a class="v-btn gold" data-v="buyCom" href="#" target="_blank" rel="noopener">Comprar o Completo</a>
+        </div>
+      </div>
+      <p class="v-muted" style="margin-top:14px">Sem mensalidade. Dá para parcelar no cartão ou pagar no Pix. Depois da compra, você recebe por e-mail o acesso com o seu código de ativação.</p>
+    </section>
+
+    <section class="v-sec">
+      <div class="v-gar">
+        <div class="seal">7<br>dias</div>
+        <div>
+          <h2 style="font-size:26px;margin-bottom:6px">Garantia de 7 dias</h2>
+          <p class="v-muted" style="margin:0">Se o CanaCalc não servir para a sua frente, peça o reembolso pela Hotmart em até 7 dias depois da compra.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="v-sec v-faq">
+      <h2>Perguntas frequentes</h2>
+      <details><summary>Funciona sem internet?</summary><p>Sim. Depois de abrir uma vez com internet, o app fica salvo no celular e calcula mesmo sem sinal no campo.</p></details>
+      <details><summary>Funciona no iPhone?</summary><p>Sim. No Android dá para instalar o app. No iPhone, abra o site no Safari e toque em Compartilhar e depois em "Adicionar à Tela de Início".</p></details>
+      <details><summary>Como recebo depois de comprar?</summary><p>A Hotmart manda um e-mail com o acesso. Lá você encontra o link do app e o seu código de ativação.</p></details>
+      <details><summary>Posso testar antes de comprar?</summary><p>Sim. Toque em "Testar grátis", crie sua conta e veja a demonstração com números de exemplo.</p></details>
+      <details><summary>Troquei de celular, perco o acesso?</summary><p>Não. Instale de novo e ative com o mesmo código.</p></details>
+      <details><summary>É um app da usina?</summary><p>Não. O CanaCalc é uma ferramenta independente, de uso pessoal, para ajudar nas contas da frente.</p></details>
+      <details><summary>Tenho outra dúvida</summary><p>Escreva para canacalcsuporte@gmail.com.</p></details>
+    </section>
+
+    <section class="v-end">
+      <h2>Responda o controle com o número certo</h2>
+      <p class="v-muted">Veja na demonstração como o CanaCalc faz a conta da sua frente.</p>
+      <div class="v-ctas">
+        <button type="button" class="v-btn green" data-v="testar">Testar grátis</button>
+        <a class="v-btn ghost" style="color:var(--ink);border-color:var(--line);background:var(--surface)" href="#v-planos">Ver os planos</a>
+      </div>
+    </section>
+  </div>
+  <p class="v-foot">CanaCalc · canacalc.github.io · canacalcsuporte@gmail.com<br>Os resultados são cálculos de apoio a partir dos números informados.</p>
+</section>
 
 <style>
 /* Login */
@@ -417,7 +658,7 @@ tr.hl td.val{color:var(--ok)}
     $("lswitch").textContent=on?"Já tenho conta":"Criar conta";$("lnameBox").hidden=!on;$("lmsg").textContent="";
     $("lpass").setAttribute("autocomplete",on?"new-password":"current-password");}
   function entrar(u){LS.set("canacalc_sessao",JSON.stringify(u));$("who").textContent="Olá, "+(u.nome||u.email);
-    $("login").hidden=true;$("app").hidden=false;aplicarPlano(!plano);window.scrollTo(0,0);}
+    $("venda").hidden=true;$("login").hidden=true;$("app").hidden=false;aplicarPlano(!plano);window.scrollTo(0,0);}
   $("lswitch").addEventListener("click",()=>setCadastro(!cadastro));
   $("lforgot").addEventListener("click",()=>{$("lmsg").textContent="A conta fica guardada neste aparelho. Para trocar a senha, crie a conta de novo com o mesmo e-mail: seu plano ativado continua valendo.";});
   $("lform").addEventListener("submit",e=>{e.preventDefault();
@@ -760,6 +1001,18 @@ tr.hl td.val{color:var(--ok)}
   if(!load()){exemplo=true;fill(EX);setModo("hora",true);}
   calc();
   try{const s=JSON.parse(LS.get("canacalc_sessao")||"null");if(s&&s.email)entrar(s);}catch(e){}
+  /* ---------- Página de vendas ---------- */
+  (function(){
+    const V=$("venda"),q=k=>V.querySelectorAll('[data-v="'+k+'"]');
+    q("pBas").forEach(e=>{e.firstChild.textContent=CONFIG.precoBasico+" ";});
+    q("pCom").forEach(e=>{e.firstChild.textContent=CONFIG.precoCompleto+" ";});
+    q("buyBas").forEach(e=>{e.href=CONFIG.linkBasico;});
+    q("buyCom").forEach(e=>{e.href=CONFIG.linkCompleto;});
+    q("testar").forEach(b=>b.addEventListener("click",()=>{V.hidden=true;setCadastro(true);setTimeout(()=>{try{$("lname").focus();}catch(e){}},50);}));
+    q("entrar").forEach(b=>b.addEventListener("click",()=>{V.hidden=true;setCadastro(false);}));
+    V.querySelectorAll('a[href^="#v-"]').forEach(a=>a.addEventListener("click",ev=>{ev.preventDefault();const el=document.getElementById(a.getAttribute("href").slice(1));if(el)el.scrollIntoView({behavior:"smooth",block:"start"});}));
+    if($("app").hidden){let n=0;try{n=Object.keys(users()).length;}catch(e){}if(!n||location.hash==="#planos")V.hidden=false;}
+  })();
 }
 </script>
 <script>if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost")){addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{});});}</script>
