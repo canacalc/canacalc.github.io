@@ -182,7 +182,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
       <h2>O que o CanaCalc mostra na hora</h2>
       <div class="v-feat">
         <div class="v-f">
-          <div><h3>Tonelada por hora real, com a manobra</h3><p class="v-muted">Coloque TCH, espaçamento, velocidade e a manobra da sua frente. O app mostra a t/h de cada colhedora e da frente, e quantos caminhões por hora (treminhão e bitrem).</p></div>
+          <div><h3>Tonelada por hora real, com a manobra</h3><p class="v-muted">Coloque TCH, espaçamento, velocidade e a manobra da sua frente. O app mostra a t/h de cada colhedora e da frente, e quantos caminhões por hora (bitrem e treminhão).</p></div>
           <div class="v-shot"><img src="lp-th.jpg" alt="Tela do CanaCalc com tonelada por hora real e caminhões por hora" loading="lazy" width="640" height="717"></div>
         </div>
         <div class="v-f">
@@ -589,8 +589,8 @@ tr.hl td.val{color:var(--ok)}
       </div>
       <div class="group">
         <p class="gtitle">Caminhões</p>
-        <div class="field"><label for="trem">Capacidade do treminhão</label><input id="trem" inputmode="decimal"><span class="u">t</span></div>
-        <div class="field"><label for="bit">Capacidade do bitrem</label><input id="bit" inputmode="decimal"><span class="u">t</span></div>
+        <div class="field"><label for="bit">Capacidade do bitrem<small>2 carretas</small></label><input id="bit" inputmode="decimal"><span class="u">t</span></div>
+        <div class="field"><label for="trem">Capacidade do treminhão<small>3 carretas</small></label><input id="trem" inputmode="decimal"><span class="u">t</span></div>
       </div>
     </form>
     <main>
@@ -694,6 +694,7 @@ tr.hl td.val{color:var(--ok)}
   }
 
   /* ---------- Calculadora integrada (com disponibilidade) ---------- */
+  const camKpi=(t,bi,tr)=>{const F=Number.isFinite;return F(bi)?kpi(t,nf(bi),"bitrens",F(tr)?`ou ${nf(tr)} treminhões por hora`:"Bitrem: 2 carretas","straw"):kpi(t,F(tr)?nf(tr):"—","treminhões",F(tr)?"Treminhão: 3 carretas":"Precisa da capacidade do bitrem","straw");};
   const IDS=["tch","esp","vel","n","meta","area","mreal","rua","nman","tman","pctman","dm","hperd","hesp","carga","disp","raio","vc","vv","desc","ciclo","trem","bit"];
   const EX={tch:130,esp:1.5,vel:3.5,n:5,meta:"",area:"",mreal:"",rua:"",nman:3,tman:55,pctman:"",dm:85,hperd:4.2,hesp:"",carga:18.75,disp:10,raio:800,vc:20,vv:30,desc:5.5,ciclo:"",trem:110,bit:75};
   let mMan="qtd",mCic="calc",mEsp="inc",exemplo=false,modo="hora";
@@ -770,7 +771,7 @@ tr.hl td.val{color:var(--ok)}
       kpi("Por colhedora no dia",nf(r.maqreal,0),"t",`${nf(r.turno,0)} t por turno · ${nf(r.tturno,1)} transb./turno`),
       kpi("Ton/hora real da colhedora",nf(r.thr),"t/h",`Corte: ${nf(r.th)} t/h · manobra ${nf(r.pct,1)}%`),
       kpi("Transbordos necessários",nf(r.rod,0),"rodízio",`Fixos: ${nf(r.fix,0)} · ciclo ${nf(r.ciclo)} min`,"straw"),
-      kpi("Caminhões por hora (real)",nf(r.trh),"trem./h",`ou ${nf(r.bih)} bitrens/h · ${nf(r.thrReal)} t/h`,"straw")
+      camKpi("Caminhões por hora (real)",r.bih,r.trh)
     ].join("");
     const pc=Math.min(100,r.frreal/r.frpot*100);$("fill").style.width=pc+"%";
     $("fill").style.background=r.faltaT===0?"var(--ok)":(r.perdah/r.fh>0.2?"var(--bad)":"var(--warn)");
@@ -814,10 +815,10 @@ tr.hl td.val{color:var(--ok)}
       row("Transbordos por colhedora por turno","por turno ÷ carga",`${nf(r.turno,0)} ÷ ${nf(g.carga)}`,nf(r.tturno,1),"transb.")];
     if(g.area){p4.push(row("Toneladas da fazenda","área × TCH",`${nf(g.area,0)} × ${nf(g.tch,0)}`,nf(r.ton,0),"t"));p4.push(row("Dias para terminar a fazenda","toneladas ÷ entrega real do dia",`${nf(r.ton,0)} ÷ ${nf(r.frreal,0)}`,nf(r.dias),"dias"));}
     p4.push(row("Entrega real por hora operando","entrega real do dia ÷ horas operando",`${nf(r.frreal,0)} ÷ ${nf(r.hop)}`,nf(r.thrReal),"t/h"));
-    p4.push(row("Treminhões por hora (real)","entrega real por hora ÷ capacidade",`${nf(r.thrReal)} ÷ ${nf(g.trem,0)}`,nf(r.trh),"/h",true));
     p4.push(row("Bitrens por hora (real)","entrega real por hora ÷ capacidade",`${nf(r.thrReal)} ÷ ${nf(g.bit,0)}`,nf(r.bih),"/h",true));
-    p4.push(row("Treminhões no dia","entrega real do dia ÷ capacidade",`${nf(r.frreal,0)} ÷ ${nf(g.trem,0)}`,nf(r.trd,1),""));
+    p4.push(row("Treminhões por hora (real)","entrega real por hora ÷ capacidade",`${nf(r.thrReal)} ÷ ${nf(g.trem,0)}`,nf(r.trh),"/h"));
     p4.push(row("Bitrens no dia","entrega real do dia ÷ capacidade",`${nf(r.frreal,0)} ÷ ${nf(g.bit,0)}`,nf(r.bid,1),""));
+    p4.push(row("Treminhões no dia","entrega real do dia ÷ capacidade",`${nf(r.frreal,0)} ÷ ${nf(g.trem,0)}`,nf(r.trd,1),""));
     $("steps").innerHTML=part("1 · Colhedora andando (base)",p1)+part("2 · Carregamento com manobra",p2)+part("3 · Transbordos (por hora)",p3)+part("4 · O dia da frente (disponibilidade e horas perdidas)",p4);
     save();
   }
@@ -829,7 +830,7 @@ tr.hl td.val{color:var(--ok)}
     `Potencial da frente: ${nf(r.frpot,0)} t/dia`,
     `Transbordos: ${nf(r.rod,0)} no rodízio / ${nf(r.fix,0)} fixos (ciclo ${nf(r.ciclo)} min)`,
     `Com ${nf(g.disp,0)} transbordos: entrega real ${nf(r.frreal,0)} t/dia (${nf(r.maqreal,0)} t por colhedora)`,
-    `Caminhões por hora (real): ${nf(r.trh)} treminhões ou ${nf(r.bih)} bitrens`,
+    `Caminhões por hora (real): ${nf(r.bih)} bitrens ou ${nf(r.trh)} treminhões`,
     g.meta?`Meta ${nf(g.meta,0)} t/colhedora: ${r.maqreal>=g.meta?"atingível":"não fecha"} · hora de corte ${nf(r.hc)} h`:null,
     g.area?`Fazenda: ${nf(r.ton,0)} t em ${nf(r.dias)} dias`:null].filter(Boolean).join("\n");}
   /* ---------- Modo Hora: resultado aparece conforme os dados chegam ---------- */
@@ -896,7 +897,7 @@ tr.hl td.val{color:var(--ok)}
       kpi("Entrega da frente (potencial)",V(r.fh),"t/h",F(r.fh)?`${nf(g.n,0)} colhedoras`+(F(r.hc)?` · hora de corte ${nf(r.hc)} h/dia`:""):"Precisa da ton/hora real e do nº de colhedoras"),
       kpi("Transbordos necessários",F(r.rod)?nf(r.rod,0):"—","rodízio",F(r.ciclo)?(F(r.fix)?`Fixos: ${nf(r.fix,0)} · `:"")+`ciclo ${nf(r.ciclo)} min`:"Precisa do ciclo","straw"),
       kpi("Entrega real",V(r.real),"t/h",F(r.real)?`Com ${nf(g.disp,0)} transbordos disponíveis`:"Precisa dos transbordos disponíveis","straw"),
-      kpi("Caminhões reais por hora",V(r.trr),"trem.",F(r.bir)?`ou ${nf(r.bir)} bitrens por hora`:"","straw")
+      camKpi("Caminhões reais por hora",r.bir,r.trr)
     ].join("");
     if(F(r.real)&&F(r.fh)){
       const pct=Math.min(100,r.real/r.fh*100);
@@ -943,8 +944,8 @@ tr.hl td.val{color:var(--ok)}
     p4.push(R(F(r.fix),"Transbordos fixos","(ciclo ÷ carregamento, para cima) × colhedoras",`${V(r.ciclo)} ÷ ${V(r.cc)} → ${V(r.fixc,0)} × ${nf(g.n,0)}`,V(r.fix,0),"un."));
     p4.push(R(F(r.real),"Entrega real com os disponíveis","disponíveis × ton/h do transbordo (no máximo a entrega da frente)",`${nf(g.disp,0)} × ${V(r.tht)} = ${V(r.cap)}`,V(r.real),"t/h",true));
     p4.push(R(F(r.perda),"Perda por falta de transbordo","entrega da frente − entrega real",`${V(r.fh)} − ${V(r.real)}`,V(r.perda),"t/h"));
-    p4.push(R(F(r.trr),"Treminhões por hora (real)","entrega real ÷ capacidade",`${V(r.real)} ÷ ${nf(g.trem,0)}`,V(r.trr),"/h",true));
-    p4.push(R(F(r.bir),"Bitrens por hora (real)","entrega real ÷ capacidade",`${V(r.real)} ÷ ${nf(g.bit,0)}`,V(r.bir),"/h"));
+    p4.push(R(F(r.bir),"Bitrens por hora (real)","entrega real ÷ capacidade",`${V(r.real)} ÷ ${nf(g.bit,0)}`,V(r.bir),"/h",true));
+    p4.push(R(F(r.trr),"Treminhões por hora (real)","entrega real ÷ capacidade",`${V(r.real)} ÷ ${nf(g.trem,0)}`,V(r.trr),"/h"));
     const P=(t,rows)=>{const x=rows.filter(Boolean);return x.length?part(t,x):"";};
     $("steps").innerHTML=P("1 · Colhedora andando (base)",p1)+P("2 · Carregamento com manobra",p2)+P("3 · Produção da frente (potencial)",p3)+P("4 · Transbordos",p4);
     save();
@@ -962,7 +963,7 @@ tr.hl td.val{color:var(--ok)}
       Number.isFinite(r.ciclo)?`Ciclo do transbordo: ${nf(r.ciclo)} min`:null,
       Number.isFinite(r.rod)?`Transbordos necessários: ${nf(r.rod,0)} no rodízio / ${nf(r.fix,0)} fixos`:null,
       Number.isFinite(r.real)?`Com ${nf(g.disp,0)} transbordos: entrega real ${nf(r.real)} t/h (perda ${nf(r.perda)} t/h)`:null,
-      Number.isFinite(r.trr)?`Treminhões/h: ${nf(r.trr)} · Bitrens/h: ${nf(r.bir)}`:null,
+      Number.isFinite(r.bir)||Number.isFinite(r.trr)?`Bitrens/h: ${nf(r.bir)} · Treminhões/h: ${nf(r.trr)}`:null,
       Number.isFinite(r.dias)?`Fazenda: ${nf(r.ton,0)} t em ${nf(r.dias)} dias`:null
     ].filter(Boolean).join("\n");
   }
