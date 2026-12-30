@@ -394,6 +394,15 @@ button.primary{background:var(--accent);border-color:var(--accent);color:var(--s
 .status.bad{background:var(--bad-soft);color:var(--bad)}
 .status.idle{background:var(--surface);color:var(--muted);border-color:var(--line)}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.hcv{grid-column:1/-1;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;border-left:5px solid #E2B85A}
+.hcv .k{font-size:13px;color:var(--muted);margin-bottom:8px}
+.hcv .g{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.hcv .c{border:1px solid var(--line);border-radius:10px;padding:8px 4px;text-align:center}
+.hcv .c.on{border:2px solid var(--accent);background:var(--accent-soft)}
+.hcv .s{font-size:12.5px;color:var(--muted)}
+.hcv .h{font-family:var(--display);font-weight:700;font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums}
+.hcv .t{font-size:12px;color:var(--muted)}
+.hcv .n{font-size:12.5px;color:var(--muted);margin-top:8px}
 .kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;border-left:5px solid var(--accent)}
 .kpi.straw{border-left-color:var(--straw)}
 .kpi .k{font-size:12.5px;color:var(--muted);font-weight:600}
@@ -650,8 +659,8 @@ tr.hl td.val{color:var(--ok)}
   <div class="mp-bar">
     <div class="mp-dist" id="mpDist">0 m</div>
     <p class="mp-info" id="mpInfo"></p>
-    <div class="mp-row" id="mpRowGps"><button type="button" class="go" id="mpStart">Iniciar</button><button type="button" id="mpStop" disabled>Parar</button><button type="button" id="mpZero">Zerar</button></div>
-    <div class="mp-row" id="mpRowMapa" hidden><button type="button" id="mpUndo">Desfazer</button><button type="button" id="mpClr">Limpar</button><button type="button" id="mpHere">Minha posição</button></div>
+    <div class="mp-row" id="mpRowGps"><button type="button" class="go" id="mpStart">Iniciar</button><button type="button" id="mpPause" disabled>Pausar</button><button type="button" id="mpStop" disabled>Parar</button><button type="button" id="mpZero">Zerar</button></div>
+    <div class="mp-row" id="mpRowMapa" hidden><button type="button" id="mpUndo">Desfazer</button><button type="button" class="go" id="mpNova" disabled>Nova rua</button><button type="button" id="mpClr">Limpar</button><button type="button" id="mpHere">📍</button></div>
     <div class="mp-row"><button type="button" class="use" id="mpUse" disabled>Usar estes metros</button></div>
   </div>
 </div>
@@ -927,6 +936,9 @@ tr.hl td.val{color:var(--ok)}
     $("kpis").innerHTML=[
       kpi("Ton/hora real da colhedora",V(r.thr),"t/h",F(r.th)?`Base sem manobra: ${nf(r.th)} t/h`+(F(r.pct)?` · manobra ${nf(r.pct,1)}%`:""):"Preencha a colhedora"),
       kpi("Entrega da frente (potencial)",V(r.fh),"t/h",F(r.fh)?`${nf(g.n,0)} colhedoras`+(F(r.hc)?` · hora de corte ${nf(r.hc)} h/dia`:""):"Precisa da ton/hora real e do nº de colhedoras"),
+      (F(r.kgm)&&ok("vel","meta"))?(()=>{const hm=x=>{const m=Math.round(x*60);return Math.floor(m/60)+"h"+String(m%60).padStart(2,"0");};
+        const cel=(v,on)=>{const th=r.kgm*v;return `<div class="c${on?" on":""}"><div class="s">${nf(v,1)} km/h${on?" ✓":""}</div><div class="h">${hm(g.meta/th)}</div><div class="t">${nf(th,1)} t/h</div></div>`;};
+        return `<div class="hcv"><div class="k">Hora de corte para a meta de <b>${nf(g.meta,0)} t</b> por colhedora</div><div class="g">${cel(g.vel-0.5,false)}${cel(g.vel,true)}${cel(g.vel+0.5,false)}</div><div class="n">Só o tempo cortando, sem manobra e paradas. Com 0,5 km/h a mais, a colhedora precisa de ${hm(g.meta/(r.kgm*g.vel)-g.meta/(r.kgm*(g.vel+0.5)))} a menos de corte.</div></div>`;})():"",
       kpi("Transbordos necessários",F(r.rod)?nf(r.rod,0):"—","rodízio",F(r.ciclo)?(F(r.fix)?`Fixos: ${nf(r.fix,0)} · `:"")+`ciclo ${nf(r.ciclo)} min`:"Precisa do ciclo","straw"),
       kpi("Entrega real",V(r.real),"t/h",F(r.real)?`Com ${nf(g.disp,0)} transbordos disponíveis`:"Precisa dos transbordos disponíveis","straw"),
       kpi("Caminhões reais por hora",V(r.trr),"trem.",F(r.bir)?`ou ${nf(r.bir)} bitrens por hora`:"","straw")
@@ -1017,10 +1029,15 @@ tr.hl td.val{color:var(--ok)}
   $("cCalc").addEventListener("click",()=>setCic("calc"));$("cCampo").addEventListener("click",()=>setCic("campo"));
   /* ---------- Medir metros: GPS e mapa de satélite ---------- */
   (function(){
-    const M=$("mapa");let modo="gps",map=null,L_=null,trk=[],pts=[],linha=null,marc=[],eu=null,watch=null,lock=null,dist=0;
+    const M=$("mapa");let modo="gps",map=null,L_=null,trk=[[]],pts=[[]],linha=null,marc=[],eu=null,watch=null,lock=null,dist=0,pausa=false;
     const R=6371000,rad=x=>x*Math.PI/180;
     const hav=(a,b)=>{const dL=rad(b[0]-a[0]),dG=rad(b[1]-a[1]);const h=Math.sin(dL/2)**2+Math.cos(rad(a[0]))*Math.cos(rad(b[0]))*Math.sin(dG/2)**2;return 2*R*Math.asin(Math.sqrt(h));};
     const soma=arr=>{let d=0;for(let i=1;i<arr.length;i++)d+=hav(arr[i-1],arr[i]);return d;};
+    const somaT=segs=>segs.reduce((s,a)=>s+soma(a),0);
+    const distMapa=()=>somaT(pts);
+    const nPts=()=>pts.reduce((n,a)=>n+a.length,0);
+    const ultimoTrk=()=>{const s=trk[trk.length-1];return s[s.length-1];};
+    const nTrk=()=>trk.reduce((n,a)=>n+a.length,0);
     const fm=d=>Math.round(d).toLocaleString("pt-BR")+" m";
     function mostrar(){$("mpDist").textContent=fm(dist);$("mpUse").disabled=dist<5;}
     function carregarLeaflet(){
@@ -1039,45 +1056,50 @@ tr.hl td.val{color:var(--ok)}
         L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxNativeZoom:19,maxZoom:20,attribution:"Imagens © Esri"}).addTo(map);
         linha=L.polyline([],{color:"#E2B85A",weight:5}).addTo(map);
         map.on("click",e=>{if(modo!=="mapa")return;addPonto([e.latlng.lat,e.latlng.lng]);});
-        navigator.geolocation&&navigator.geolocation.getCurrentPosition(p=>{if(!trk.length&&!pts.length)map.setView([p.coords.latitude,p.coords.longitude],17);posEu(p);},()=>{},{enableHighAccuracy:true,timeout:10000});
+        navigator.geolocation&&navigator.geolocation.getCurrentPosition(p=>{if(!nTrk()&&!nPts())map.setView([p.coords.latitude,p.coords.longitude],17);posEu(p);},()=>{},{enableHighAccuracy:true,timeout:10000});
       }).catch(()=>{$("mpMap").innerHTML='<div class="mp-off">Não deu para carregar o mapa agora.<br>O GPS continua medindo normalmente.</div>';});
     }
     function posEu(p){if(!map)return;const ll=[p.coords.latitude,p.coords.longitude];
       if(!eu)eu=L_.circleMarker(ll,{radius:8,color:"#fff",weight:3,fillColor:"#2E7DF6",fillOpacity:1}).addTo(map);else eu.setLatLng(ll);}
-    function redesenhar(){if(!map)return;const arr=modo==="gps"?trk:pts;linha.setLatLngs(arr);
+    function redesenhar(){if(!map)return;linha.setLatLngs(modo==="gps"?trk:pts);
       marc.forEach(m=>map.removeLayer(m));marc=[];
-      if(modo==="mapa")pts.forEach((q,i)=>marc.push(L_.circleMarker(q,{radius:7,color:"#1B2418",weight:2,fillColor:i===0?"#7FC06F":"#E2B85A",fillOpacity:1}).addTo(map)));}
-    function addPonto(q){pts.push(q);dist=soma(pts);redesenhar();mostrar();
-      $("mpInfo").textContent=pts.length<2?"Toque no fim da rua (ou em mais pontos, se a rua tiver curva).":pts.length+" pontos marcados. Toque em mais pontos se a rua fizer curva.";}
+      if(modo==="mapa")pts.forEach(seg=>seg.forEach((q,i)=>marc.push(L_.circleMarker(q,{radius:i===0?7:5,color:"#1B2418",weight:2,fillColor:i===0?"#7FC06F":"#E2B85A",fillOpacity:1}).addTo(map))));}
+    function infoMapa(){const cur=pts[pts.length-1],n=pts.length;
+      $("mpNova").disabled=cur.length<2;
+      if(!nPts()){$("mpInfo").textContent="Toque no começo da rua e vá tocando pelo caminho até o fim. Se a rua fizer curva, toque em vários pontos seguindo a curva. Para medir outra rua, toque em Nova rua: a manobra não entra na conta.";return;}
+      const tx=pts.filter(a=>a.length>1).map((a,i)=>"Rua "+(i+1)+": "+fm(soma(a))).join(" · ");
+      const dica=cur.length===0?"Toque no começo da rua "+n+".":cur.length===1?"Toque no próximo ponto da rua "+n+".":"Continue tocando na rua "+n+" ou toque em Nova rua.";
+      $("mpInfo").textContent=dica+(tx?" "+tx:"");}
+    function addPonto(q){pts[pts.length-1].push(q);dist=distMapa();redesenhar();mostrar();infoMapa();}
     function setModo(m){modo=m;$("mpTGps").classList.toggle("on",m==="gps");$("mpTMapa").classList.toggle("on",m==="mapa");
       $("mpRowGps").hidden=m!=="gps";$("mpRowMapa").hidden=m!=="mapa";
-      dist=m==="gps"?soma(trk):soma(pts);redesenhar();mostrar();
-      $("mpInfo").textContent=m==="gps"
-        ?"Toque em Iniciar quando a colhedora começar a encher o transbordo e acompanhe ao lado da rua. Toque em Parar quando encher. Deixe a tela ligada."
-        :(pts.length?"Toque em mais pontos ou em Usar estes metros.":"Toque no começo da rua e depois no fim. A imagem de satélite pode ser antiga.");
+      dist=m==="gps"?somaT(trk):distMapa();redesenhar();mostrar();
+      if(m==="gps")$("mpInfo").textContent="Toque em Iniciar quando a colhedora começar a encher o transbordo e acompanhe ao lado da rua. Na manobra, toque em Pausar; na rua seguinte, em Continuar. Toque em Parar quando encher. Deixe a tela ligada.";
+      else infoMapa();
       if(m==="mapa")iniciarMapa();}
     function abrir(m){M.hidden=false;document.body.style.overflow="hidden";setModo(m);iniciarMapa().then(()=>{if(map)setTimeout(()=>map.invalidateSize(),80);});}
     function fechar(){if(watch!==null){toast("A medição com GPS continua. Toque em Parar antes de sair.");return;}M.hidden=true;document.body.style.overflow="";}
     async function pedirTela(){try{if("wakeLock" in navigator)lock=await navigator.wakeLock.request("screen");}catch(e){}}
     function iniciarGps(){
       if(!navigator.geolocation){toast("Este celular não tem GPS disponível");return;}
-      trk=[];dist=0;redesenhar();mostrar();$("mpStart").disabled=true;$("mpStop").disabled=false;pedirTela();
+      trk=[[]];dist=0;pausa=false;redesenhar();mostrar();$("mpStart").disabled=true;$("mpStop").disabled=false;$("mpPause").disabled=false;$("mpPause").textContent="Pausar";pedirTela();
       $("mpInfo").textContent="Procurando sinal do GPS...";
       watch=navigator.geolocation.watchPosition(p=>{
         const c=p.coords,q=[c.latitude,c.longitude],acc=Math.round(c.accuracy);posEu(p);
+        if(pausa){$("mpInfo").textContent="Pausado (manobra). Toque em Continuar quando entrar na próxima rua. Medido: "+fm(dist);return;}
         if(c.accuracy>25){$("mpInfo").textContent="Sinal fraco (±"+acc+" m). Esperando melhorar...";return;}
-        const ult=trk[trk.length-1];
-        if(!ult){trk.push(q);}
-        else{const d=hav(ult,q);if(d<3)return;if(d>150){$("mpInfo").textContent="Pulo do GPS ignorado.";return;}trk.push(q);}
-        dist=soma(trk);mostrar();redesenhar();
-        if(map&&trk.length===1)map.setView(q,18);else if(map)map.panTo(q);
+        const seg=trk[trk.length-1],ult=seg[seg.length-1];
+        if(!ult){seg.push(q);}
+        else{const d=hav(ult,q);if(d<3)return;if(d>150){$("mpInfo").textContent="Pulo do GPS ignorado.";return;}seg.push(q);}
+        dist=somaT(trk);mostrar();redesenhar();
+        if(map&&nTrk()===1)map.setView(q,18);else if(map)map.panTo(q);
         $("mpInfo").textContent="Medindo... precisão ±"+acc+" m";
-      },e=>{if(e.code===1){$("mpInfo").textContent="O GPS foi bloqueado. Libere a localização para o site nas configurações do navegador.";pararGps();}else if(trk.length<2){$("mpInfo").textContent="Procurando sinal do GPS... fique num lugar aberto.";}},
+      },e=>{if(e.code===1){$("mpInfo").textContent="O GPS foi bloqueado. Libere a localização para o site nas configurações do navegador.";pararGps();}else if(nTrk()<2){$("mpInfo").textContent="Procurando sinal do GPS... fique num lugar aberto.";}},
       {enableHighAccuracy:true,maximumAge:0,timeout:20000});
     }
-    function pararGps(){if(watch!==null)navigator.geolocation.clearWatch(watch);watch=null;$("mpStart").disabled=false;$("mpStop").disabled=true;
+    function pararGps(){if(watch!==null)navigator.geolocation.clearWatch(watch);watch=null;pausa=false;$("mpStart").disabled=false;$("mpStop").disabled=true;$("mpPause").disabled=true;$("mpPause").textContent="Pausar";
       try{lock&&lock.release();}catch(e){}lock=null;
-      if(trk.length>1)$("mpInfo").textContent="Medição parada: "+fm(dist)+". Toque em Usar estes metros.";}
+      if(nTrk()>1)$("mpInfo").textContent="Medição parada: "+fm(dist)+". Toque em Usar estes metros.";}
     $("medGps").addEventListener("click",()=>abrir("gps"));
     $("medMapa").addEventListener("click",()=>abrir("mapa"));
     $("mpX").addEventListener("click",fechar);
@@ -1085,9 +1107,13 @@ tr.hl td.val{color:var(--ok)}
     $("mpTMapa").addEventListener("click",()=>{if(watch!==null){toast("Pare o GPS antes de trocar");return;}setModo("mapa");});
     $("mpStart").addEventListener("click",iniciarGps);
     $("mpStop").addEventListener("click",pararGps);
-    $("mpZero").addEventListener("click",()=>{if(watch!==null)return;trk=[];dist=0;redesenhar();mostrar();setModo("gps");});
-    $("mpUndo").addEventListener("click",()=>{pts.pop();dist=soma(pts);redesenhar();mostrar();});
-    $("mpClr").addEventListener("click",()=>{pts=[];dist=0;redesenhar();mostrar();setModo("mapa");});
+    $("mpPause").addEventListener("click",()=>{if(watch===null)return;pausa=!pausa;
+      if(pausa){$("mpPause").textContent="Continuar";$("mpInfo").textContent="Pausado (manobra). Medido até agora: "+fm(dist);}
+      else{$("mpPause").textContent="Pausar";if(trk[trk.length-1].length)trk.push([]);$("mpInfo").textContent="Continuando na próxima rua...";}});
+    $("mpZero").addEventListener("click",()=>{if(watch!==null)return;trk=[[]];dist=0;redesenhar();mostrar();setModo("gps");});
+    $("mpUndo").addEventListener("click",()=>{let cur=pts[pts.length-1];if(!cur.length&&pts.length>1){pts.pop();cur=pts[pts.length-1];}cur.pop();dist=distMapa();redesenhar();mostrar();infoMapa();});
+    $("mpNova").addEventListener("click",()=>{if(pts[pts.length-1].length<2)return;pts.push([]);infoMapa();});
+    $("mpClr").addEventListener("click",()=>{pts=[[]];dist=0;redesenhar();mostrar();infoMapa();});
     $("mpHere").addEventListener("click",()=>{if(!navigator.geolocation)return;navigator.geolocation.getCurrentPosition(p=>{posEu(p);map&&map.setView([p.coords.latitude,p.coords.longitude],18);},()=>toast("Não foi possível ler o GPS"),{enableHighAccuracy:true,timeout:15000});});
     $("mpUse").addEventListener("click",()=>{if(dist<5)return;$("mreal").value=toInput(Math.round(dist));exemplo=false;calc();M.hidden=true;document.body.style.overflow="";
       toast("Metros aplicados: "+fm(dist));setTimeout(()=>$("tchReal").scrollIntoView({behavior:"smooth",block:"center"}),100);});
