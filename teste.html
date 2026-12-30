@@ -836,7 +836,7 @@ tr.hl td.val{color:var(--ok)}
     const zeroOk=["disp","hperd","pctman","nman","hesp"];
     const falta=need.filter(k=>g[k]==null||!Number.isFinite(g[k])||(g[k]<0)||(g[k]===0&&!zeroOk.includes(k)));
     const st=$("status");
-    if(falta.length){st.className="status idle";$("statusTxt").textContent=`Faltam ${falta.length} dado${falta.length>1?"s":""} para calcular.`;clearOut();last=null;save();return;}
+    if(falta.length){st.className="status idle";$("statusTxt").textContent=`${falta.length>1?"Faltam":"Falta"} ${falta.length} dado${falta.length>1?"s":""} para calcular.`;clearOut();last=null;save();return;}
     const r={tchReal:tr};
     r.kgm=g.tch*g.esp/10; r.th=r.kgm*g.vel; r.cs=g.carga/r.th*60; r.css=r.cs*60; r.met=g.carga/g.tch*10000/g.esp;
     if(mMan==="rua"){r.man=r.met/g.rua;r.mans=r.man*g.tman;}else if(mMan==="qtd"){r.man=g.nman;r.mans=r.man*g.tman;}else{r.man=null;r.mans=r.css*g.pctman/100;}
@@ -858,8 +858,8 @@ tr.hl td.val{color:var(--ok)}
     if(r.hop<=0){st.className="status bad";$("statusTxt").textContent=`As horas perdidas (${nf(g.hperd,1)} h) são maiores que as horas disponíveis (${nf(r.hdisp,1)} h). Confira a disponibilidade e as horas perdidas.`;clearOut();last=null;save();return;}
     const aviso=(mCic==="campo"&&g.ciclo<r.cc)?` Atenção: o ciclo do campo é menor que o carregamento real (${nf(r.cc)} min).`:"";
     if(r.faltaT===0){st.className="status ok";$("statusTxt").textContent=`Transbordo suficiente: ${nf(g.disp,0)} disponíveis para ${nf(r.rod,0)} necessários no rodízio.${aviso}`;}
-    else if(mEsp==="inc"){st.className="status warn";$("statusTxt").textContent=`Faltam ${nf(r.faltaT,0)} transbordo${r.faltaT>1?"s":""} no rodízio (${nf(g.disp,0)} de ${nf(r.rod,0)}). A entrega do dia usa as horas perdidas do histórico, que já incluem a espera de transbordo. Se hoje faltar mais transbordo do que no histórico, a entrega vai ser menor: use "Separar a espera" para simular.${aviso}`;}
-    else{st.className=r.perdah/r.fh>0.2?"status bad":"status warn";$("statusTxt").textContent=`Faltam ${nf(r.faltaT,0)} transbordo${r.faltaT>1?"s":""}: a frente deixa de entregar ${nf(r.perdadia,0)} t no dia (${nf(r.perdah/r.fh*100,1)}%).${aviso}`;}
+    else if(mEsp==="inc"){st.className="status warn";$("statusTxt").textContent=`${r.faltaT>1?"Faltam":"Falta"} ${nf(r.faltaT,0)} transbordo${r.faltaT>1?"s":""} no rodízio (${nf(g.disp,0)} de ${nf(r.rod,0)}). A entrega do dia usa as horas perdidas do histórico, que já incluem a espera de transbordo. Se hoje faltar mais transbordo do que no histórico, a entrega vai ser menor: use "Separar a espera" para simular.${aviso}`;}
+    else{st.className=r.perdah/r.fh>0.2?"status bad":"status warn";$("statusTxt").textContent=`${r.faltaT>1?"Faltam":"Falta"} ${nf(r.faltaT,0)} transbordo${r.faltaT>1?"s":""}: a frente deixa de entregar ${nf(r.perdadia,0)} t no dia (${nf(r.perdah/r.fh*100,1)}%).${aviso}`;}
     const s2=$("status2");
     if(g.meta){s2.hidden=false;const ok=r.maqreal>=g.meta-1e-6;s2.className="status "+(ok?"ok":"warn");
       $("status2Txt").textContent=ok?`Meta de ${nf(g.meta,0)} t por colhedora atingível: dá ${nf(r.maqreal,0)} t por colhedora no dia.`:`Meta de ${nf(g.meta,0)} t por colhedora NÃO fecha: dá ${nf(r.maqreal,0)} t por colhedora no dia (precisa de ${nf(r.hc)} h cortando; tem ${nf(r.hcort)} h).`;}
@@ -987,7 +987,7 @@ tr.hl td.val{color:var(--ok)}
     if(!ok("disp")) falt.push("transbordos disponíveis");
     if(F(r.faltaT)&&F(r.real)){
       if(r.faltaT===0){st.className="status ok";$("statusTxt").textContent=`Transbordo suficiente: ${nf(g.disp,0)} disponíveis para ${nf(r.rod,0)} necessários no rodízio. A frente entrega tudo.`;}
-      else{st.className=(r.perda/r.fh>0.2?"status bad":"status warn");$("statusTxt").textContent=`Faltam ${nf(r.faltaT,0)} transbordo${r.faltaT>1?"s":""}: com ${nf(g.disp,0)} disponíveis a frente perde ${nf(r.perda)} t/h (${nf(r.perda/r.fh*100,1)}%).`;}
+      else{st.className=(r.perda/r.fh>0.2?"status bad":"status warn");$("statusTxt").textContent=`${r.faltaT>1?"Faltam":"Falta"} ${nf(r.faltaT,0)} transbordo${r.faltaT>1?"s":""}: com ${nf(g.disp,0)} disponíveis a frente perde ${nf(r.perda)} t/h (${nf(r.perda/r.fh*100,1)}%).`;}
     } else {st.className="status idle";$("statusTxt").textContent=(F(r.th)?"Já calculado o que dá com os dados digitados. ":"")+"Para o resto, falta: "+falt.join("; ")+".";}
     const V=(x,d=2)=>F(x)?nf(x,d):"—";
     $("kpis").innerHTML=[
