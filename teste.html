@@ -411,6 +411,7 @@ button.primary{background:var(--accent);border-color:var(--accent);color:var(--s
 .vz-c{height:30px;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:600;color:#1B2418;position:relative}
 .vz-c.z0{background:#E4E7DF;color:#6B7563}.vz-c.z1{background:#4FAE5E;color:#fff}.vz-c.z2{background:#F2D04B}.vz-c.z3{background:#D9534A;color:#fff}
 .vz-c.on{outline:3px solid var(--ink);outline-offset:1px;z-index:1}
+.vz-c.est{background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.22) 0 4px,transparent 4px 8px)}
 .vz-leg{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:8px;font-size:11.5px;color:var(--muted)}
 .vz-leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
 .vz-st{margin-top:8px;font-size:13.5px;font-weight:600}
@@ -789,24 +790,34 @@ tr.hl td.val{color:var(--ok)}
   /* 0 = baixo rendimento, 1 = bom, 2 = crítico (dano à soqueira), 3 = severo */
   const VZ_T={140:"001123333333",135:"001122333333",130:"000112333333",125:"000112233333",120:"000112233333",115:"000111233333",110:"000111233333",105:"000011223333",100:"000011123333",95:"000011122333",90:"000011112333",85:"000001112233",80:"000001111222",75:"000000111222",70:"000000111122",65:"000000011111",60:"000000011111",55:"000000001111",50:"000000000111",45:"000000000011"};
   const VZ_N=["Baixo rendimento operacional","Excelente rendimento operacional","Atenção redobrada: velocidade no limite, pode abalar a soqueira","Não recomendado: risco alto de arrancar touceira e estragar o canavial"];
-  function vzLinha(tch){let k=Math.round(tch/5)*5;k=Math.max(45,Math.min(140,k));return {k,z:VZ_T[k].split("").map(Number)};}
-  function vzZona(tch,v){const {z}=vzLinha(tch);let i=Math.round((v-1)/0.5);if(i<0)return 0;if(i>11)return z[11];return z[i];}
-  function vzFaixa(tch){const {z}=vzLinha(tch);const b=VZ_V.filter((v,i)=>z[i]===1);return b.length?[b[0],b[b.length-1]]:null;}
+  /* A tabela vai até 6,5 km/h. Acima disso (até 8,0) a zona é estimada pela tonelada por hora:
+     até 63,5 t/h verde, até 73 t/h amarelo, acima vermelho (nunca melhora em relação à anterior). */
+  const VZ_VX=[1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,6.5,7,7.5,8];
+  function vzLinha(tch){let k=Math.round(tch/5)*5;k=Math.max(45,Math.min(140,k));
+    const z=VZ_T[k].split("").map(Number),kgm=k*1.5/10;
+    for(const v of [7,7.5,8]){const th=kgm*v;let zz=th<=63.5?1:th<=73?2:3;zz=Math.max(zz,z[z.length-1]);z.push(zz);}
+    return {k,z};}
+  function vzIdx(v){return Math.max(0,Math.min(14,Math.round((v-1)/0.5)));}
+  function vzZona(tch,v){const {z}=vzLinha(tch);if(v<1)return 0;return z[vzIdx(v)];}
+  function vzFaixa(tch){const {z}=vzLinha(tch);const b=VZ_VX.filter((v,i)=>z[i]===1&&i<=11);return b.length?[b[0],b[b.length-1]]:null;}
   function velZona(){
     const box=$("vzona");const tch=tchUsado(),v=num("vel");
     if(!(tch>0)){box.hidden=true;return;}
     const {k,z}=vzLinha(tch),f=vzFaixa(tch);
-    const iv=v>0?Math.round((v-1)/0.5):-1;
-    const cel=VZ_V.map((s,i)=>`<div class="vz-c z${z[i]}${i===iv?" on":""}">${nf(s,1)}</div>`).join("");
+    const iv=v>0?vzIdx(v):-1;
+    /* mostra 12 velocidades; se a digitada passar de 6,5, a faixa corre para o lado */
+    const ini=iv>11?Math.min(iv-10,3):0;
+    const cel=VZ_VX.slice(ini,ini+12).map((s,j)=>{const i=ini+j;return `<div class="vz-c z${z[i]}${i===iv?" on":""}${i>11?" est":""}">${nf(s,1)}${i===14&&v>8.2?"+":""}</div>`;}).join("");
     const zs=v>0?vzZona(tch,v):null;
     /* sugestão: a velocidade boa mais perto da digitada (abaixo da faixa sobe até o início; acima, desce até o fim) */
     let sug,sugTxt;
     if(!(v>0)){sug=(f[0]+f[1])/2;sug=Math.round(sug*2)/2;sugTxt=`Sugestão: ${nf(sug,1)} km/h (meio da faixa verde)`;}
     else if(v<f[0]){sug=f[0];sugTxt=`Sugestão: subir para ${nf(sug,1)} km/h`;}
     else {sug=f[1];sugTxt=zs===2?`Recomendado voltar para ${nf(sug,1)} km/h (entre o verde e o amarelo)`:`Sugestão: baixar para ${nf(sug,1)} km/h`;}
-    box.innerHTML=`<p class="vz-t">TCH ${nf(tch,0)}: velocidade excelente de <b>${nf(f[0],1)} a ${nf(f[1],1)} km/h</b></p><div class="vz-bar">${cel}</div>
+    box.innerHTML=`<p class="vz-t">TCH ${nf(tch,tch%1?2:0)}${Math.abs(tch-k)>0.001?` (faixa do ${k})`:""}: velocidade excelente de <b>${nf(f[0],1)} a ${nf(f[1],1)} km/h</b></p><div class="vz-bar">${cel}</div>
       <div class="vz-leg"><span><i style="background:#E4E7DF"></i>Baixo rendimento</span><span><i style="background:#4FAE5E"></i>Excelente</span><span><i style="background:#F2D04B"></i>Atenção: pode abalar a soqueira</span><span><i style="background:#D9534A"></i>Não recomendado</span></div>
       ${zs!=null?`<div class="vz-st z${zs}">${nf(v,1)} km/h: ${VZ_N[zs]}</div>`:""}
+      ${iv>11?`<div class="vz-leg" style="margin-top:4px">Acima de 6,5 km/h a tabela não tem medição: a cor é estimada pela tonelada por hora.</div>`:""}
       ${(!(v>0)||zs!==1)?`<button type="button" class="vz-use" id="vzUse">${sugTxt}</button><div class="vz-leg" style="margin-top:6px">${zs===2?"Dá para trabalhar no amarelo, com atenção redobrada. ":""}É só uma sugestão: a velocidade é decisão de quem está na frente.</div>`:""}`;
     box.hidden=false;
     const b=$("vzUse");if(b)b.onclick=()=>{$("vel").value=toInput(sug);exemplo=false;calc();};
