@@ -1053,17 +1053,20 @@ tr.hl td.val{color:var(--ok)}
       let ult;for(const b of CDNS){try{return await umCdn(b);}catch(e){ult=e;}}
       throw ult||new Error("sem mapa");
     }
+    let mapaP=null;
     function iniciarMapa(){
       if(map)return Promise.resolve();
+      if(mapaP)return mapaP;   /* já está carregando: não cria o mapa duas vezes */
       if(!navigator.onLine){$("mpMap").innerHTML='<div class="mp-off">Sem internet o mapa não carrega.<br>O GPS continua medindo normalmente.</div>';return Promise.resolve();}
-      return carregarLeaflet().then(L=>{
-        L_=L;$("mpMap").innerHTML="";
+      mapaP=carregarLeaflet().then(L=>{
+        L_=L;const el=$("mpMap");el.innerHTML="";if(el._leaflet_id)el._leaflet_id=null;
         map=L.map("mpMap",{zoomControl:true,attributionControl:true}).setView([-21.2,-48.5],6);
         L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxNativeZoom:19,maxZoom:20,attribution:"Imagens © Esri"}).addTo(map);
         linha=L.polyline([],{color:"#E2B85A",weight:5}).addTo(map);
         map.on("click",e=>{if(modo!=="mapa")return;addPonto([e.latlng.lat,e.latlng.lng]);});
         navigator.geolocation&&navigator.geolocation.getCurrentPosition(p=>{if(!nTrk()&&!nPts())map.setView([p.coords.latitude,p.coords.longitude],17);posEu(p);},()=>{},{enableHighAccuracy:true,timeout:10000});
-      }).catch(e=>{map=null;$("mpMap").innerHTML='<div class="mp-off">Não deu para carregar o mapa agora ('+((e&&e.message)||"erro")+').<br>O GPS continua medindo normalmente.<br><br><button type="button" id="mpRetry" style="min-height:42px;padding:0 18px;border-radius:9px;border:1px solid #7FC06F;background:none;color:#7FC06F;font:600 15px var(--body)">Tentar de novo</button></div>';const rb=$("mpRetry");if(rb)rb.onclick=()=>{$("mpMap").innerHTML='<div class="mp-off">Carregando o mapa...</div>';iniciarMapa().then(()=>{if(map)setTimeout(()=>map.invalidateSize(),80);});};});
+      }).catch(e=>{if(map){try{map.remove();}catch(_){}}map=null;linha=null;eu=null;marc=[];$("mpMap").innerHTML='<div class="mp-off">Não deu para carregar o mapa agora ('+((e&&e.message)||"erro")+').<br>O GPS continua medindo normalmente.<br><br><button type="button" id="mpRetry" style="min-height:42px;padding:0 18px;border-radius:9px;border:1px solid #7FC06F;background:none;color:#7FC06F;font:600 15px var(--body)">Tentar de novo</button></div>';const rb=$("mpRetry");if(rb)rb.onclick=()=>{$("mpMap").innerHTML='<div class="mp-off">Carregando o mapa...</div>';iniciarMapa().then(()=>{if(map)setTimeout(()=>map.invalidateSize(),80);});};}).finally(()=>{mapaP=null;});
+      return mapaP;
     }
     function posEu(p){if(!map)return;const ll=[p.coords.latitude,p.coords.longitude];
       if(!eu)eu=L_.circleMarker(ll,{radius:8,color:"#fff",weight:3,fillColor:"#2E7DF6",fillOpacity:1}).addTo(map);else eu.setLatLng(ll);}
