@@ -13,6 +13,7 @@
 <meta property="og:image" content="https://canacalc.github.io/og.jpg">
 <meta property="og:url" content="https://canacalc.github.io/">
 <meta property="og:type" content="website">
+<script>try{var _t=localStorage.getItem("canacalc_tema");if(_t==="claro")document.documentElement.setAttribute("data-theme","light");else if(_t==="escuro")document.documentElement.setAttribute("data-theme","dark");}catch(e){}</script>
 <title>CanaCalc</title>
 <meta name="claude:search" content="CanaCalc, um app de cálculo de colheita de cana com dois modos: Modo Hora (tonelada por hora, transbordos e caminhões) e Modo Dia (com disponibilidade mecânica e horas perdidas). Abre numa tela de login com foto de colhedora carregando o transbordo e, depois de entrar, mostra a calculadora: dados da lavoura à esquerda e resultados, caminhões e transbordos à direita. Tons de verde-escuro e palha, com resumo pronto para o WhatsApp.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -403,6 +404,19 @@ button.primary{background:var(--accent);border-color:var(--accent);color:var(--s
 .hcv .h{font-family:var(--display);font-weight:700;font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums}
 .hcv .t{font-size:12px;color:var(--muted)}
 .hcv .n{font-size:12.5px;color:var(--muted);margin-top:8px}
+.vzona{margin:-2px 0 10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.vzona[hidden]{display:none}
+.vz-t{font-size:13.5px;margin:0 0 8px}
+.vz-bar{display:grid;grid-template-columns:repeat(12,1fr);gap:2px}
+.vz-c{height:30px;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:600;color:#1B2418;position:relative}
+.vz-c.z0{background:#E4E7DF;color:#6B7563}.vz-c.z1{background:#4FAE5E;color:#fff}.vz-c.z2{background:#F2D04B}.vz-c.z3{background:#D9534A;color:#fff}
+.vz-c.on{outline:3px solid var(--ink);outline-offset:1px;z-index:1}
+.vz-leg{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:8px;font-size:11.5px;color:var(--muted)}
+.vz-leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.vz-st{margin-top:8px;font-size:13.5px;font-weight:600}
+.vz-st.z1{color:var(--ok)}.vz-st.z2{color:var(--warn)}.vz-st.z3{color:var(--bad)}.vz-st.z0{color:var(--muted)}
+.vz-use{margin-top:8px;min-height:38px;padding:0 14px;border-radius:9px;border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent);font:600 14px var(--body)}
+.hcv .c .zt{font-size:11px;font-weight:600;margin-top:2px}
 .kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;border-left:5px solid var(--accent)}
 .kpi.straw{border-left-color:var(--straw)}
 .kpi .k{font-size:12.5px;color:var(--muted);font-weight:600}
@@ -512,6 +526,7 @@ tr.hl td.val{color:var(--ok)}
       <button type="button" id="btnPlano">Plano</button>
       <button type="button" id="ex">Exemplo</button>
       <button type="button" id="clear">Limpar</button>
+      <button type="button" id="tema" title="Tema do app">🌓 Auto</button>
       <button type="button" class="primary" id="copy">Resumo para WhatsApp</button>
       <button type="button" id="logout">Sair</button>
     </div>
@@ -567,6 +582,7 @@ tr.hl td.val{color:var(--ok)}
         <div class="field"><label for="tch">TCH<small>toneladas por hectare</small></label><input id="tch" inputmode="decimal"><span class="u">t/ha</span></div>
         <div class="field"><label for="esp">Espaçamento<small>entre linhas</small></label><input id="esp" inputmode="decimal"><span class="u">m</span></div>
         <div class="field"><label for="vel">Velocidade da colhedora</label><input id="vel" inputmode="decimal"><span class="u">km/h</span></div>
+        <div class="vzona" id="vzona" hidden></div>
         <div class="field"><label for="n">Colhedoras na frente</label><input id="n" inputmode="decimal"><span class="u">colh.</span></div>
         <div class="field"><label for="meta">Meta por colhedora<small>opcional</small></label><input id="meta" inputmode="decimal" class="opt"><span class="u">t/dia</span></div>
         <div class="field"><label for="area">Área total da fazenda<small>opcional: só para os dias</small></label><input id="area" inputmode="decimal" class="opt"><span class="u">ha</span></div>
@@ -768,8 +784,37 @@ tr.hl td.val{color:var(--ok)}
     $("tchReal").textContent="TCH real: —";$("tchHint").textContent="Usa a carga do transbordo e o espaçamento.";$("useTch").disabled=true;return null;}
   let last=null;
   function clearOut(){$("kpis").innerHTML="";$("steps").innerHTML="";$("fill").style.width="0%";$("barLbl").textContent="—";$("legend").innerHTML="";$("status2").hidden=true;}
+  /* ---------- Velocidade sugerida pelo TCH (tabela TCH × velocidade) ---------- */
+  const VZ_V=[1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,6.5];
+  /* 0 = baixo rendimento, 1 = bom, 2 = crítico (dano à soqueira), 3 = severo */
+  const VZ_T={140:"001123333333",135:"001122333333",130:"000112333333",125:"000112233333",120:"000112233333",115:"000111233333",110:"000111233333",105:"000011223333",100:"000011123333",95:"000011122333",90:"000011112333",85:"000001112233",80:"000001111222",75:"000000111222",70:"000000111122",65:"000000011111",60:"000000011111",55:"000000001111",50:"000000000111",45:"000000000011"};
+  const VZ_N=["Baixo rendimento operacional","Excelente rendimento operacional","Atenção redobrada: velocidade no limite, pode abalar a soqueira","Não recomendado: risco alto de arrancar touceira e estragar o canavial"];
+  function vzLinha(tch){let k=Math.round(tch/5)*5;k=Math.max(45,Math.min(140,k));return {k,z:VZ_T[k].split("").map(Number)};}
+  function vzZona(tch,v){const {z}=vzLinha(tch);let i=Math.round((v-1)/0.5);if(i<0)return 0;if(i>11)return z[11];return z[i];}
+  function vzFaixa(tch){const {z}=vzLinha(tch);const b=VZ_V.filter((v,i)=>z[i]===1);return b.length?[b[0],b[b.length-1]]:null;}
+  function velZona(){
+    const box=$("vzona");const tch=tchUsado(),v=num("vel");
+    if(!(tch>0)){box.hidden=true;return;}
+    const {k,z}=vzLinha(tch),f=vzFaixa(tch);
+    const iv=v>0?Math.round((v-1)/0.5):-1;
+    const cel=VZ_V.map((s,i)=>`<div class="vz-c z${z[i]}${i===iv?" on":""}">${nf(s,1)}</div>`).join("");
+    const zs=v>0?vzZona(tch,v):null;
+    /* sugestão: a velocidade boa mais perto da digitada (abaixo da faixa sobe até o início; acima, desce até o fim) */
+    let sug,sugTxt;
+    if(!(v>0)){sug=(f[0]+f[1])/2;sug=Math.round(sug*2)/2;sugTxt=`Sugestão: ${nf(sug,1)} km/h (meio da faixa verde)`;}
+    else if(v<f[0]){sug=f[0];sugTxt=`Sugestão: subir para ${nf(sug,1)} km/h`;}
+    else {sug=f[1];sugTxt=zs===2?`Recomendado voltar para ${nf(sug,1)} km/h (entre o verde e o amarelo)`:`Sugestão: baixar para ${nf(sug,1)} km/h`;}
+    box.innerHTML=`<p class="vz-t">TCH ${nf(tch,0)}: velocidade excelente de <b>${nf(f[0],1)} a ${nf(f[1],1)} km/h</b></p><div class="vz-bar">${cel}</div>
+      <div class="vz-leg"><span><i style="background:#E4E7DF"></i>Baixo rendimento</span><span><i style="background:#4FAE5E"></i>Excelente</span><span><i style="background:#F2D04B"></i>Atenção: pode abalar a soqueira</span><span><i style="background:#D9534A"></i>Não recomendado</span></div>
+      ${zs!=null?`<div class="vz-st z${zs}">${nf(v,1)} km/h: ${VZ_N[zs]}</div>`:""}
+      ${(!(v>0)||zs!==1)?`<button type="button" class="vz-use" id="vzUse">${sugTxt}</button><div class="vz-leg" style="margin-top:6px">${zs===2?"Dá para trabalhar no amarelo, com atenção redobrada. ":""}É só uma sugestão: a velocidade é decisão de quem está na frente.</div>`:""}`;
+    box.hidden=false;
+    const b=$("vzUse");if(b)b.onclick=()=>{$("vel").value=toInput(sug);exemplo=false;calc();};
+  }
+  function tchUsado(){return num("tch");}
   function calc(){
     $("sampleNote").hidden=!exemplo;
+    try{velZona();}catch(e){}
     if(modo==="hora")return calcHora();
     const tr=tchReal();
     const g={};IDS.forEach(k=>g[k]=num(k));
@@ -937,7 +982,7 @@ tr.hl td.val{color:var(--ok)}
       kpi("Ton/hora real da colhedora",V(r.thr),"t/h",F(r.th)?`Base sem manobra: ${nf(r.th)} t/h`+(F(r.pct)?` · manobra ${nf(r.pct,1)}%`:""):"Preencha a colhedora"),
       kpi("Entrega da frente (potencial)",V(r.fh),"t/h",F(r.fh)?`${nf(g.n,0)} colhedoras`+(F(r.hc)?` · hora de corte ${nf(r.hc)} h/dia`:""):"Precisa da ton/hora real e do nº de colhedoras"),
       (F(r.kgm)&&ok("vel","meta"))?(()=>{const hm=x=>{const m=Math.round(x*60);return Math.floor(m/60)+"h"+String(m%60).padStart(2,"0");};
-        const cel=(v,on)=>{const th=r.kgm*v;return `<div class="c${on?" on":""}"><div class="s">${nf(v,1)} km/h${on?" ✓":""}</div><div class="h">${hm(g.meta/th)}</div><div class="t">${nf(th,1)} t/h</div></div>`;};
+        const cel=(v,on)=>{const th=r.kgm*v;const zz=vzZona(g.tch,v),cor=["var(--muted)","var(--ok)","var(--warn)","var(--bad)"][zz],tx=["baixo rend.","excelente","atenção","não recom."][zz];return `<div class="c${on?" on":""}"><div class="s">${nf(v,1)} km/h${on?" ✓":""}</div><div class="h">${hm(g.meta/th)}</div><div class="t">${nf(th,1)} t/h</div><div class="zt" style="color:${cor}">● ${tx}</div></div>`;};
         return `<div class="hcv"><div class="k">Hora de corte para a meta de <b>${nf(g.meta,0)} t</b> por colhedora</div><div class="g">${cel(g.vel-0.5,false)}${cel(g.vel,true)}${cel(g.vel+0.5,false)}</div><div class="n">Só o tempo cortando, sem manobra e paradas. Com 0,5 km/h a mais, a colhedora precisa de ${hm(g.meta/(r.kgm*g.vel)-g.meta/(r.kgm*(g.vel+0.5)))} a menos de corte.</div></div>`;})():"",
       kpi("Transbordos necessários",F(r.rod)?nf(r.rod,0):"—","rodízio",F(r.ciclo)?(F(r.fix)?`Fixos: ${nf(r.fix,0)} · `:"")+`ciclo ${nf(r.ciclo)} min`:"Precisa do ciclo","straw"),
       kpi("Entrega real",V(r.real),"t/h",F(r.real)?`Com ${nf(g.disp,0)} transbordos disponíveis`:"Precisa dos transbordos disponíveis","straw"),
@@ -1027,6 +1072,16 @@ tr.hl td.val{color:var(--ok)}
   $("mRua").addEventListener("click",()=>setMan("rua"));$("mQtd").addEventListener("click",()=>setMan("qtd"));$("mPct").addEventListener("click",()=>setMan("pct"));
   $("eInc").addEventListener("click",()=>setEsp("inc"));$("eSep").addEventListener("click",()=>setEsp("sep"));
   $("cCalc").addEventListener("click",()=>setCic("calc"));$("cCampo").addEventListener("click",()=>setCic("campo"));
+  /* ---------- Tema: automático (segue o celular), claro ou escuro ---------- */
+  (function(){
+    const ORD=["auto","claro","escuro"],TXT={auto:"🌓 Auto",claro:"☀️ Claro",escuro:"🌙 Escuro"},NOME={auto:"automático (segue o celular)",claro:"claro",escuro:"escuro"};
+    let atual="auto";try{atual=localStorage.getItem("canacalc_tema")||"auto";}catch(e){}
+    function aplicar(m){const r=document.documentElement;
+      if(m==="claro")r.setAttribute("data-theme","light");else if(m==="escuro")r.setAttribute("data-theme","dark");else r.removeAttribute("data-theme");
+      const b=$("tema");if(b)b.textContent=TXT[m];}
+    aplicar(atual);
+    $("tema").addEventListener("click",()=>{atual=ORD[(ORD.indexOf(atual)+1)%3];try{localStorage.setItem("canacalc_tema",atual);}catch(e){}aplicar(atual);toast("Tema "+NOME[atual]);});
+  })();
   /* ---------- Medir metros: GPS e mapa de satélite ---------- */
   (function(){
     const M=$("mapa");let modo="gps",map=null,L_=null,trk=[[]],pts=[[]],linha=null,marc=[],eu=null,watch=null,lock=null,dist=0,pausa=false;
