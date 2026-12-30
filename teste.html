@@ -1040,12 +1040,18 @@ tr.hl td.val{color:var(--ok)}
     const nTrk=()=>trk.reduce((n,a)=>n+a.length,0);
     const fm=d=>Math.round(d).toLocaleString("pt-BR")+" m";
     function mostrar(){$("mpDist").textContent=fm(dist);$("mpUse").disabled=dist<5;}
-    function carregarLeaflet(){
-      if(window.L)return Promise.resolve(window.L);
-      return new Promise((ok,erro)=>{
-        const c=document.createElement("link");c.rel="stylesheet";c.href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css";document.head.appendChild(c);
-        const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js";s.onload=()=>ok(window.L);s.onerror=erro;document.head.appendChild(s);
-      });
+    const CDNS=["https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/","https://unpkg.com/leaflet@1.9.4/dist/","https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/"];
+    function umCdn(base){return new Promise((ok,erro)=>{
+        const c=document.createElement("link");c.rel="stylesheet";c.href=base+"leaflet.css";document.head.appendChild(c);
+        const s=document.createElement("script");s.src=base+"leaflet.js";
+        const tm=setTimeout(()=>{s.remove();erro(new Error("demorou"));},12000);
+        s.onload=()=>{clearTimeout(tm);window.L?ok(window.L):erro(new Error("vazio"));};
+        s.onerror=()=>{clearTimeout(tm);s.remove();erro(new Error("bloqueado"));};
+        document.head.appendChild(s);});}
+    async function carregarLeaflet(){
+      if(window.L)return window.L;
+      let ult;for(const b of CDNS){try{return await umCdn(b);}catch(e){ult=e;}}
+      throw ult||new Error("sem mapa");
     }
     function iniciarMapa(){
       if(map)return Promise.resolve();
@@ -1057,7 +1063,7 @@ tr.hl td.val{color:var(--ok)}
         linha=L.polyline([],{color:"#E2B85A",weight:5}).addTo(map);
         map.on("click",e=>{if(modo!=="mapa")return;addPonto([e.latlng.lat,e.latlng.lng]);});
         navigator.geolocation&&navigator.geolocation.getCurrentPosition(p=>{if(!nTrk()&&!nPts())map.setView([p.coords.latitude,p.coords.longitude],17);posEu(p);},()=>{},{enableHighAccuracy:true,timeout:10000});
-      }).catch(()=>{$("mpMap").innerHTML='<div class="mp-off">Não deu para carregar o mapa agora.<br>O GPS continua medindo normalmente.</div>';});
+      }).catch(e=>{map=null;$("mpMap").innerHTML='<div class="mp-off">Não deu para carregar o mapa agora ('+((e&&e.message)||"erro")+').<br>O GPS continua medindo normalmente.<br><br><button type="button" id="mpRetry" style="min-height:42px;padding:0 18px;border-radius:9px;border:1px solid #7FC06F;background:none;color:#7FC06F;font:600 15px var(--body)">Tentar de novo</button></div>';const rb=$("mpRetry");if(rb)rb.onclick=()=>{$("mpMap").innerHTML='<div class="mp-off">Carregando o mapa...</div>';iniciarMapa().then(()=>{if(map)setTimeout(()=>map.invalidateSize(),80);});};});
     }
     function posEu(p){if(!map)return;const ll=[p.coords.latitude,p.coords.longitude];
       if(!eu)eu=L_.circleMarker(ll,{radius:8,color:"#fff",weight:3,fillColor:"#2E7DF6",fillOpacity:1}).addTo(map);else eu.setLatLng(ll);}
